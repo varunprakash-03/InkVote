@@ -1,0 +1,12 @@
+.env
+.idea/
+.vscode/
+*.iml
+target/
+node_modules/
+dist/
+__pycache__/
+.venv/
+hs_err_pid*
+replay_pid*
+*.log

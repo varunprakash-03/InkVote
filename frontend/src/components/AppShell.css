@@ -1,0 +1,85 @@
+.topbar {
+  background: var(--ink);
+  color: white;
+}
+
+.topbar-inner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 1120px;
+  min-height: 64px;
+  margin: 0 auto;
+  padding: 0.5rem 1.5rem;
+}
+
+.topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-right: auto;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-stretch: 112%;
+}
+
+.topbar .ink-mark {
+  --mark: var(--violet-light);
+  height: 34px;
+}
+
+.topbar-user {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-id {
+  margin-left: 0.35rem;
+  color: #cfc6ee;
+}
+
+.topbar-logout {
+  flex: none;
+  min-height: 44px;
+  padding: 0.25rem 1rem;
+  border: 1px solid #8f80bf;
+  border-radius: 6px;
+  background: transparent;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.topbar-logout:hover {
+  background: var(--ink-strong);
+}
+
+.topbar :focus-visible {
+  outline-color: white;
+}
+
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+.page.narrow {
+  max-width: 720px;
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  .topbar-inner {
+    padding: 0.5rem 1rem;
+  }
+
+  .topbar-id {
+    display: none;
+  }
+}

@@ -1,0 +1,26 @@
+.ink-mark {
+  display: block;
+  fill: none;
+  stroke-linecap: round;
+}
+
+.ink-mark-line {
+  stroke: currentColor;
+  stroke-width: 6;
+}
+
+.ink-mark-ink {
+  stroke: var(--mark, var(--violet));
+  stroke-width: 17;
+}
+
+.ink-mark.animated .ink-mark-ink {
+  stroke-dasharray: 1.4;
+  animation: apply-ink 0.9s 0.25s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+}
+
+@keyframes apply-ink {
+  from {
+    stroke-dashoffset: 1.4;
+  }
+}
