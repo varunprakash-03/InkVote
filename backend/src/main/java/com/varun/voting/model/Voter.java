@@ -38,7 +38,7 @@ public class Voter {
     @Column(nullable = false)
     private Role role;
 
-    /** Null only for admins. Chosen at registration. */
+    /** Null only for admins. Taken from the voter list at registration. */
     @ManyToOne(fetch = FetchType.LAZY)
     private Constituency constituency;
 
@@ -50,6 +50,11 @@ public class Voter {
     private int failedFaceAttempts;
 
     private Instant faceLockedUntil;
+
+    /** Comma-separated LivenessStep names. Null when no check is open. */
+    private String livenessSteps;
+
+    private Instant livenessExpiresAt;
 
     public Voter(String fullName, String voterId, String passwordHash, Role role, Constituency constituency) {
         this.fullName = fullName;

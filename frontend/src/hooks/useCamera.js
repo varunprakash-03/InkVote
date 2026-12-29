@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-/** Webcam access: attach videoRef to a <video>, then start, capture a JPEG and stop. */
+/** Webcam access: attach videoRef to a <video>, then start, capture JPEG blobs and stop. */
 export const useCamera = () => {
     const videoRef = useRef(null);
     const streamRef = useRef(null);
@@ -35,10 +35,7 @@ export const useCamera = () => {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         canvas.getContext('2d').drawImage(video, 0, 0);
-        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95));
-        const form = new FormData();
-        form.append('image', blob, 'face.jpg');
-        return form;
+        return new Promise((resolve) => { canvas.toBlob(resolve, 'image/jpeg', 0.95); });
     };
 
     return { videoRef, active, start, stop, capture };

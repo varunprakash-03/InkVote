@@ -49,11 +49,11 @@ public class BallotChain {
     }
 
     /** The caller must hold the election row lock, otherwise two ballots could take the same position. */
-    void append(Election election, Candidate candidate) {
+    void append(Election election, Candidate candidate, String receiptHash) {
         long position = election.getBallotCount() + 1;
         String previous = election.getChainHead();
-        String hash = hash(election.getId(), candidate.getId(), position, previous);
-        ballotRepository.save(new Ballot(election, candidate, position, previous, hash));
+        String hash = hash(election.getId(), candidate.getId(), position, previous, receiptHash);
+        ballotRepository.save(new Ballot(election, candidate, position, previous, receiptHash, hash));
         election.advanceChain(hash);
     }
 
@@ -69,10 +69,9 @@ public class BallotChain {
         String previous = Ballot.GENESIS_HASH;
         long expected = 1;
         for (Ballot ballot : ballots) {
-            Long candidateId = ballot.getCandidate().getId();
             boolean intact = ballot.getPosition() == expected
                     && ballot.getPreviousHash().equals(previous)
-                    && ballot.getHash().equals(hash(electionId, candidateId, ballot.getPosition(), previous));
+                    && isIntact(ballot);
             if (!intact) {
                 problems.add("Chain is broken at position " + expected);
                 break;
@@ -95,11 +94,19 @@ public class BallotChain {
         return new AuditResponse(problems.isEmpty(), ballots.size(), election.getChainHead(), problems);
     }
 
-    private String hash(Long electionId, Long candidateId, long position, String previousHash) {
+    /** True when nothing in this ballot has changed since it was cast. */
+    boolean isIntact(Ballot ballot) {
+        return ballot.getHash().equals(hash(ballot.getElection().getId(), ballot.getCandidate().getId(),
+                ballot.getPosition(), ballot.getPreviousHash(), ballot.getReceiptHash()));
+    }
+
+    /** Ballots from before receipts existed keep the v1 format, so their hashes still match. */
+    private String hash(Long electionId, Long candidateId, long position, String previousHash, String receiptHash) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(key);
-            String payload = "v1|" + electionId + '|' + position + '|' + candidateId + '|' + previousHash;
+            String payload = (receiptHash == null ? "v1|" : "v2|" + receiptHash + '|')
+                    + electionId + '|' + position + '|' + candidateId + '|' + previousHash;
             return HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("HmacSHA256 is not available", e);

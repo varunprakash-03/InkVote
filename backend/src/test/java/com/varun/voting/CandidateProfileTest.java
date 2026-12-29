@@ -90,6 +90,12 @@ class CandidateProfileTest extends IntegrationTest {
         send(HttpMethod.POST, start, "").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail", containsString("South")));
         createCandidate(upcoming, "Four", south);
+        long sameName = jdbc.queryForObject(
+                "INSERT INTO constituency (state, name) VALUES ('Kerala', 'North') RETURNING id", Long.class);
+        createCandidate(upcoming, "Five", sameName);
+        send(HttpMethod.POST, start, "").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("North (Kerala)")));
+        createCandidate(upcoming, "Six", sameName);
         send(HttpMethod.POST, start, "").andExpect(status().isOk());
     }
 
@@ -137,8 +143,9 @@ class CandidateProfileTest extends IntegrationTest {
     @Test
     void constituenciesArePublicButOnlyAdminsAddThem() throws Exception {
         mvc.perform(get("/api/public/constituencies")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)));
-        send(HttpMethod.POST, "/api/admin/constituencies", "{\"name\":\"East\"}").andExpect(status().isCreated());
-        send(HttpMethod.POST, "/api/admin/constituencies", "{\"name\":\"east\"}").andExpect(status().isConflict());
+        send(HttpMethod.POST, "/api/admin/constituencies", "{\"state\":\"Kerala\",\"name\":\"East\"}").andExpect(status().isCreated());
+        send(HttpMethod.POST, "/api/admin/constituencies", "{\"state\":\"kerala\",\"name\":\"east\"}").andExpect(status().isConflict());
+        send(HttpMethod.POST, "/api/admin/constituencies", "{\"state\":\"Goa\",\"name\":\"East\"}").andExpect(status().isCreated());
         createVoter("VOTER1");
         mvc.perform(asVoter("VOTER1", MockMvcRequestBuilders.post("/api/admin/constituencies")))
                 .andExpect(status().isForbidden());
@@ -158,6 +165,24 @@ class CandidateProfileTest extends IntegrationTest {
             flyway("latest").migrate();
             assertThat(count("upgrade.voter v JOIN upgrade.candidate c ON c.constituency_id = v.constituency_id "
                     + "JOIN upgrade.constituency p ON p.id = c.constituency_id WHERE p.name = 'General'")).isEqualTo(1);
+            assertThat(count("upgrade.voter_roll_entry WHERE voter_id = 'OLD1'")).isEqualTo(1);
+            assertThat(count("upgrade.voter_roll_entry")).isEqualTo(1);
+        } finally {
+            jdbc.execute("DROP SCHEMA upgrade CASCADE");
+        }
+    }
+
+    @Test
+    void migrationGivesExistingConstituenciesTheirState() {
+        jdbc.execute("CREATE SCHEMA upgrade");
+        try {
+            flyway("2").migrate();
+            jdbc.update("INSERT INTO upgrade.constituency (name) VALUES ('coimbatore south'), ('Ward 7')");
+            flyway("latest").migrate();
+            assertThat(jdbc.queryForList("SELECT state || '/' || name FROM upgrade.constituency "
+                    + "WHERE lower(name) IN ('coimbatore south', 'ward 7') ORDER BY id", String.class))
+                    .containsExactly("Tamil Nadu/coimbatore south", "Other/Ward 7");
+            assertThat(count("upgrade.constituency WHERE state = 'Tamil Nadu'")).isEqualTo(8);
         } finally {
             jdbc.execute("DROP SCHEMA upgrade CASCADE");
         }

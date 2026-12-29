@@ -32,7 +32,7 @@ const AdminDashboard = () => {
 
     const [newElection, setNewElection] = useState(EMPTY_ELECTION);
     const [constituencies, setConstituencies] = useState([]);
-    const [newPlace, setNewPlace] = useState({ name: '' });
+    const [newPlace, setNewPlace] = useState({ state: '', name: '' });
     // The party or candidate form that is open: { type, item }. No item means a new one.
     const [editing, setEditing] = useState(null);
 
@@ -89,7 +89,7 @@ const AdminDashboard = () => {
         e.preventDefault();
         run(async () => {
             await api.post('/admin/constituencies', newPlace);
-            setNewPlace({ name: '' });
+            setNewPlace({ ...newPlace, name: '' });
             const { data } = await api.get('/public/constituencies');
             setConstituencies(data);
         }, 'Constituency added');
@@ -110,8 +110,9 @@ const AdminDashboard = () => {
         }, 'Candidate removed');
     };
 
+    const states = [...new Set(constituencies.map((place) => place.state))];
     const upcoming = election?.status === 'UPCOMING';
-    const places = (detail?.candidates ?? []).map((c) => c.constituency.name);
+    const places = (detail?.candidates ?? []).map((c) => `${c.constituency.name} (${c.constituency.state})`);
     const shortPlaces = [...new Set(places)].filter((name) => places.filter((other) => other === name).length < 2);
     const ready = places.length > 0 && shortPlaces.length === 0;
 
@@ -139,6 +140,7 @@ const AdminDashboard = () => {
                 <h1>Elections</h1>
                 {stats && (
                     <dl className="admin-stats">
+                        <div><dt>On voter list</dt><dd>{stats.votersOnList}</dd></div>
                         <div><dt>Registered voters</dt><dd>{stats.totalVoters}</dd></div>
                         <div><dt>Faces registered</dt><dd>{stats.faceRegisteredVoters}</dd></div>
                         <div><dt>Votes in active election</dt><dd>{stats.activeElectionBallots}</dd></div>
@@ -174,12 +176,20 @@ const AdminDashboard = () => {
 
                     <section className="admin-places">
                         <h2>Constituencies</h2>
-                        <p className="muted">
-                            {constituencies.length
-                                ? constituencies.map((place) => place.name).join(', ')
-                                : 'Add one so voters can register.'}
-                        </p>
+                        <div>
+                            {states.map((state) => {
+                                const names = constituencies.filter((place) => place.state === state).map((place) => place.name);
+                                return (
+                                    <details key={state}>
+                                        <summary>{state} <span className="muted">{names.length}</span></summary>
+                                        <ul>{names.map((name) => <li key={name}>{name}</li>)}</ul>
+                                    </details>
+                                );
+                            })}
+                        </div>
                         <form className="form" onSubmit={addConstituency}>
+                            <Field label="State" name="state" form={newPlace} setForm={setNewPlace} required maxLength={100} list="known-states" />
+                            <datalist id="known-states">{states.map((state) => <option key={state} value={state} />)}</datalist>
                             <Field label="New constituency" name="name" form={newPlace} setForm={setNewPlace} required maxLength={100} />
                             <button className="btn btn-quiet" disabled={busy}>Add constituency</button>
                         </form>
@@ -257,7 +267,7 @@ const AdminDashboard = () => {
                                     <h3>Results: {results.totalVotes} {results.totalVotes === 1 ? 'vote' : 'votes'}</h3>
                                     {results.constituencies.map((place) => (
                                         <table className="admin-table" key={place.constituencyId}>
-                                            <caption>{place.name}, {place.totalVotes} {place.totalVotes === 1 ? 'vote' : 'votes'}</caption>
+                                            <caption>{place.name}, {place.state}, {place.totalVotes} {place.totalVotes === 1 ? 'vote' : 'votes'}</caption>
                                             <thead><tr><th>Candidate</th><th>Votes</th><th>Share</th></tr></thead>
                                             <tbody>
                                                 {place.candidates.map((c) => {
@@ -321,7 +331,7 @@ const AdminDashboard = () => {
                                                     <CandidatePhoto candidate={c} className="admin-photo" />
                                                     <div>
                                                         <strong>{c.name}</strong>
-                                                        <p className="muted">{c.party.partyName}, {c.constituency.name}</p>
+                                                        <p className="muted">{c.party.partyName}, {c.constituency.name}, {c.constituency.state}</p>
                                                     </div>
                                                     {upcoming && (
                                                         <span className="btn-row">

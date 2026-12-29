@@ -3,6 +3,7 @@ package com.varun.voting;
 import com.sun.net.httpserver.HttpServer;
 import com.varun.voting.config.AppProperties;
 import com.varun.voting.exception.ApiException;
+import com.varun.voting.model.LivenessStep;
 import com.varun.voting.service.AiFaceClient;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.Executors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,19 +46,22 @@ class AiFaceClientTest {
     }
 
     @Test
-    void sendsTheStoredEmbedding() {
-        respond("/verify-face", 200, "{\"verified\":true,\"distance\":0.1}", 0);
-        assertThat(client.matches(new byte[]{1}, "[0.5]")).isTrue();
-        assertThat(received).contains("name=\"image\"; filename=\"face.jpg\"", "name=\"stored_embedding\"", "[0.5]");
+    void sendsEveryFrameWithTheStepsAndTheStoredEmbedding() {
+        respond("/verify-live", 200, "{\"verified\":false,\"reason\":\"WRONG_TURN\"}", 0);
+        var result = client.verifyLive(List.of(new byte[]{1}, new byte[]{2}), List.of(LivenessStep.LEFT), "[0.5]");
+        assertThat(result.verified()).isFalse();
+        assertThat(result.reason()).isEqualTo("WRONG_TURN");
+        assertThat(received.split("name=\"frames\"; filename=\"face.jpg\"", -1)).hasSize(3);
+        assertThat(received).contains("name=\"steps\"", "LEFT", "name=\"stored_embedding\"", "[0.5]");
     }
 
     @Test
     void mapsFailures() {
         respond("/register-face", 422, "{\"detail\":\"No face\"}", 0);
-        respond("/verify-face", 200, "{\"verified\":true}", 1500);
+        respond("/verify-live", 200, "{\"verified\":true}", 1500);
         assertThatThrownBy(() -> client.createEmbedding(new byte[]{1}))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus().value()).isEqualTo(422));
-        assertThatThrownBy(() -> client.matches(new byte[]{1}, "[0.5]"))
+        assertThatThrownBy(() -> client.verifyLive(List.of(new byte[]{1}), List.of(), "[0.5]"))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getStatus().value()).isEqualTo(503));
     }
 

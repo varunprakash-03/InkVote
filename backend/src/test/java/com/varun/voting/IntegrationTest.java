@@ -56,7 +56,8 @@ abstract class IntegrationTest {
 
     @BeforeEach
     void resetData() {
-        jdbc.execute("TRUNCATE ballot, participation, candidate, party, election, stored_image RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE ballot, participation, candidate, party, election, election_electorate, stored_image, "
+                + "voter_roll_entry RESTART IDENTITY CASCADE");
         jdbc.update("DELETE FROM voter WHERE role = 'VOTER'");
         jdbc.update("DELETE FROM constituency");
         north = createConstituency("North");
@@ -72,7 +73,7 @@ abstract class IntegrationTest {
     }
 
     long createConstituency(String name) {
-        return jdbc.queryForObject("INSERT INTO constituency (name) VALUES (?) RETURNING id", Long.class, name);
+        return jdbc.queryForObject("INSERT INTO constituency (state, name) VALUES ('Test State', ?) RETURNING id", Long.class, name);
     }
 
     /** Everyone lives and stands in North unless a test says otherwise. */
@@ -87,6 +88,11 @@ abstract class IntegrationTest {
                 "INSERT INTO candidate (candidate_name, election_id, party_id, constituency_id) "
                         + "VALUES (?, ?, ?, ?) RETURNING id",
                 Long.class, name, election, party, constituency);
+    }
+
+    void addToRoll(String voterId, String name, long constituency) {
+        jdbc.update("INSERT INTO voter_roll_entry (voter_id, full_name, constituency_id) VALUES (?, ?, ?)",
+                voterId, name, constituency);
     }
 
     /** A voter whose face is registered but not verified. */

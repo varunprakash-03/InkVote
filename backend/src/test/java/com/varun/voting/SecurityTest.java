@@ -48,6 +48,7 @@ class SecurityTest extends IntegrationTest {
 
     @Test
     void registerThenLogin() throws Exception {
+        addToRoll("RAVI01", "Ravi", north);
         json("/api/auth/register", "{\"fullName\":\"Ravi\",\"voterId\":\"RAVI01\",\"password\":\"password1\",\"constituencyId\":" + north + "}", 201);
         json("/api/auth/register", "{\"fullName\":\"Ravi\",\"voterId\":\"RAVI01\",\"password\":\"password1\",\"constituencyId\":" + north + "}", 409);
         json("/api/auth/login", "{\"voterId\":\"RAVI01\",\"password\":\"password1\"}", 200)

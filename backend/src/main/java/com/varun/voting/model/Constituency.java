@@ -20,9 +20,13 @@ public class Constituency {
     private Long id;
 
     @Column(nullable = false)
+    private String state;
+
+    @Column(nullable = false)
     private String name;
 
-    public Constituency(String name) {
+    public Constituency(String state, String name) {
+        this.state = state;
         this.name = name;
     }
 }

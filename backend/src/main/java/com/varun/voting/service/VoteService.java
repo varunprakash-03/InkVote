@@ -29,9 +29,11 @@ public class VoteService {
     /**
      * All or nothing: if any step fails, no participation, ballot or count is saved and the face
      * verification is not used up. The unique (voter, election) constraint is the final guard.
+     *
+     * @return the receipt code, which is not stored anywhere
      */
     @Transactional
-    public void castVote(String voterId, Long electionId, Long candidateId) {
+    public String castVote(String voterId, Long electionId, Long candidateId) {
         // The lock also stops an admin from ending the election halfway through a vote.
         Election election = electionRepository.findForUpdate(electionId)
                 .orElseThrow(() -> ApiException.notFound("Election not found"));
@@ -53,7 +55,9 @@ public class VoteService {
         }
 
         participationRepository.saveAndFlush(new Participation(voter, election));
-        ballotChain.append(election, candidate);
+        String receipt = ReceiptService.newCode();
+        ballotChain.append(election, candidate, ReceiptService.hash(receipt));
         candidateRepository.incrementVoteCount(candidateId);
+        return receipt;
     }
 }

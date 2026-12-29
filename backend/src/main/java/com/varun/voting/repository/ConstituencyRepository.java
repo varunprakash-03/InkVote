@@ -7,7 +7,7 @@ import java.util.List;
 
 public interface ConstituencyRepository extends JpaRepository<Constituency, Long> {
 
-    List<Constituency> findAllByOrderByName();
+    List<Constituency> findAllByOrderByStateAscNameAsc();
 
-    boolean existsByNameIgnoreCase(String name);
+    boolean existsByStateIgnoreCaseAndNameIgnoreCase(String state, String name);
 }

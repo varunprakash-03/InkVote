@@ -8,6 +8,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /** Each update is one conditional statement, so parallel requests cannot slip past a check. */
@@ -16,6 +18,12 @@ public interface VoterRepository extends JpaRepository<Voter, Long> {
     Optional<Voter> findByVoterId(String voterId);
 
     boolean existsByVoterId(String voterId);
+
+    boolean existsByVoterIdIgnoreCase(String voterId);
+
+    /** The given IDs must be in capitals. */
+    @Query("select upper(v.voterId) from Voter v where upper(v.voterId) in :voterIds")
+    List<String> findRegisteredIds(Collection<String> voterIds);
 
     long countByRole(Role role);
 
@@ -60,6 +68,20 @@ public interface VoterRepository extends JpaRepository<Voter, Long> {
             """)
     int markFaceVerified(Long id, Instant until);
 
+    @Transactional
+    @Modifying
+    @Query("update Voter v set v.livenessSteps = :steps, v.livenessExpiresAt = :expiresAt where v.id = :id")
+    int openLivenessCheck(Long id, String steps, Instant expiresAt);
+
+    /** Closes the check so it can be answered once. Returns 0 when it is missing, changed or expired. */
+    @Transactional
+    @Modifying
+    @Query("""
+            update Voter v set v.livenessSteps = null, v.livenessExpiresAt = null
+            where v.id = :id and v.livenessSteps = :steps and v.livenessExpiresAt > :now
+            """)
+    int consumeLivenessCheck(Long id, String steps, Instant now);
+
     /** Uses up the verification. Returns 0 when there is none or it has expired. */
     @Transactional
     @Modifying
@@ -70,7 +92,8 @@ public interface VoterRepository extends JpaRepository<Voter, Long> {
     @Modifying
     @Query("""
             update Voter v set v.faceEmbedding = null, v.faceVerifiedUntil = null,
-              v.failedFaceAttempts = 0, v.faceLockedUntil = null
+              v.failedFaceAttempts = 0, v.faceLockedUntil = null,
+              v.livenessSteps = null, v.livenessExpiresAt = null
             where v.voterId = :voterId
             """)
     int resetFace(String voterId);

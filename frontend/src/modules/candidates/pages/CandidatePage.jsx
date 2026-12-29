@@ -41,7 +41,7 @@ const CandidatePage = () => {
                                 {candidate.party.leaderName && (
                                     <div><dt>Party leader</dt><dd>{candidate.party.leaderName}</dd></div>
                                 )}
-                                <div><dt>Standing in</dt><dd>{candidate.constituency.name}</dd></div>
+                                <div><dt>Standing in</dt><dd>{candidate.constituency.name}, {candidate.constituency.state}</dd></div>
                             </dl>
                         </header>
 

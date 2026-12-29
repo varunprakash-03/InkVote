@@ -13,10 +13,13 @@ import VotingPage from './modules/voting/pages/VotingPage';
 import VoteConfirmationPage from './modules/voting/pages/VoteConfirmationPage';
 import CandidatePage from './modules/candidates/pages/CandidatePage';
 import FaceRegisterPage from './modules/face-register/pages/FaceRegisterPage';
+import ResultsPage from './modules/results/pages/ResultsPage';
+import ReceiptPage from './modules/receipts/pages/ReceiptPage';
 
 
 // Admin Pages
 import AdminDashboard from './modules/admin/pages/AdminDashboard';
+import VoterListPage from './modules/admin/pages/VoterListPage';
 
 // Components
 
@@ -31,6 +34,7 @@ function App() {
           {/* Public Routes */}
           <Route path="/" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/receipt" element={<ReceiptPage />} />
           
 
           {/* Protected Voter Routes */}
@@ -41,11 +45,13 @@ function App() {
             <Route path="/elections/:electionId/candidates/:candidateId" element={<CandidatePage />} />
             <Route path="/voting" element={<VotingPage />} />
             <Route path="/vote-confirmation" element={<VoteConfirmationPage />} />
+            <Route path="/results" element={<ResultsPage />} />
           </Route>
 
           {/* Protected Admin Routes */}
           <Route element={<ProtectedRoute requiredRole="ADMIN" />}>
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/voters" element={<VoterListPage />} />
           </Route>
 
           {/* Fallback Route */}

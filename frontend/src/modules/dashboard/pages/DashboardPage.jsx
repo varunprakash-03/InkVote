@@ -42,10 +42,10 @@ const DashboardPage = () => {
         );
     }
 
-    const { faceRegistered, hasVoted, constituencyName } = status;
+    const { faceRegistered, hasVoted, constituency } = status;
     const steps = [
         { title: 'Register your face', text: 'Done once, with your camera.', done: faceRegistered },
-        { title: 'Verify your face', text: 'Done each time you vote. It lasts 2 minutes.', done: hasVoted },
+        { title: 'Verify your face', text: 'Turn your head when asked. It lasts 2 minutes.', done: hasVoted },
         { title: 'Cast your vote', text: 'Your ballot is saved without your name.', done: hasVoted },
     ];
     const current = steps.findIndex((step) => !step.done);
@@ -73,6 +73,7 @@ const DashboardPage = () => {
                                     ? 'You are ready. Come back when an election starts.'
                                     : 'Register your face now, so you are ready when one starts.'}
                             </p>
+                            <p><Link to="/results">See past results</Link></p>
                         </div>
                     )}
 
@@ -119,7 +120,8 @@ const DashboardPage = () => {
                     <dl>
                         <div><dt>Name</dt><dd>{user.fullName}</dd></div>
                         <div><dt>Voter ID</dt><dd>{user.voterId}</dd></div>
-                        <div><dt>Constituency</dt><dd>{constituencyName}</dd></div>
+                        <div><dt>Constituency</dt><dd>{constituency.name}</dd></div>
+                        <div><dt>State</dt><dd>{constituency.state}</dd></div>
                         <div>
                             <dt>Face</dt>
                             <dd><span className={`tag ${faceRegistered ? 'good' : 'waiting'}`}>
@@ -140,7 +142,7 @@ const DashboardPage = () => {
 
             {election && (
                 <section className="standing">
-                    <h2>Candidates in {constituencyName}</h2>
+                    <h2>Candidates in {constituency.name}</h2>
                     {candidates.length === 0 && (
                         <p className="muted">Nobody is standing in your constituency in this election.</p>
                     )}
