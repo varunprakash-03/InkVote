@@ -66,13 +66,17 @@ admin = check("admin logs in", call("POST", "/api/auth/login", {
     "voterId": os.environ.get("ADMIN_VOTER_ID", "ADMIN001"), "password": os.environ["ADMIN_PASSWORD"]}), 200)["token"]
 election = check("admin creates an election", call("POST", "/api/admin/elections", {"title": "Smoke test"}, admin), 201)
 base = f"/api/admin/elections/{election['id']}"
+place = check("admin adds a constituency",
+              call("POST", "/api/admin/constituencies", {"name": "Smoke " + uuid.uuid4().hex[:8]}, admin), 201)
 party = check("admin adds a party", call("POST", base + "/parties", {"partyName": "Test"}, admin), 201)
 for name in ("First", "Second"):
     candidate = check(f"admin adds candidate {name}",
-                      call("POST", base + "/candidates", {"name": name, "partyId": party["id"]}, admin), 201)
+                      call("POST", base + "/candidates", {
+                          "name": name, "partyId": party["id"], "constituencyId": place["id"]}, admin), 201)
 check("admin starts the election", call("POST", base + "/start", token=admin), 200)
 
-voter = {"voterId": "SMOKE-" + uuid.uuid4().hex[:8], "password": uuid.uuid4().hex, "fullName": "Smoke Test"}
+voter = {"voterId": "SMOKE-" + uuid.uuid4().hex[:8], "password": uuid.uuid4().hex, "fullName": "Smoke Test",
+         "constituencyId": place["id"]}
 check("voter registers", call("POST", "/api/auth/register", voter), 201)
 token = check("voter logs in", call("POST", "/api/auth/login", voter), 200)["token"]
 check("voter is kept out of admin pages", call("GET", "/api/admin/stats", token=token), 403)

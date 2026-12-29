@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import AppShell from '../../../components/AppShell';
+import { CandidatePhoto, PartySymbol } from '../../../components/CandidatePhoto';
 import api, { errorMessage } from '../../../services/api';
+import CandidateForm from '../components/CandidateForm';
+import Field from '../components/Field';
+import PartyForm from '../components/PartyForm';
 import './AdminDashboard.css';
 
 const EMPTY_ELECTION = { title: '', description: '', startDate: '', endDate: '' };
-const EMPTY_PARTY = { partyName: '', symbol: '' };
-const EMPTY_CANDIDATE = { name: '', manifesto: '', partyId: '' };
 
 // Leaves out blank optional fields: the backend would reject '' as a date.
 const filled = (form) => Object.fromEntries(Object.entries(form).filter(([, value]) => value !== ''));
@@ -18,13 +20,6 @@ const STATUS = {
 
 const StatusTag = ({ status }) => <span className={`tag ${STATUS[status].tone}`}>{STATUS[status].label}</span>;
 
-const Field = ({ label, form, setForm, name, ...props }) => (
-    <label className="field">
-        {label}
-        <input value={form[name]} onChange={(e) => setForm({ ...form, [name]: e.target.value })} {...props} />
-    </label>
-);
-
 const AdminDashboard = () => {
     const [stats, setStats] = useState(null);
     const [elections, setElections] = useState([]);
@@ -36,15 +31,18 @@ const AdminDashboard = () => {
     const [creating, setCreating] = useState(false);
 
     const [newElection, setNewElection] = useState(EMPTY_ELECTION);
-    const [newParty, setNewParty] = useState(EMPTY_PARTY);
-    const [newCandidate, setNewCandidate] = useState(EMPTY_CANDIDATE);
+    const [constituencies, setConstituencies] = useState([]);
+    const [newPlace, setNewPlace] = useState({ name: '' });
+    // The party or candidate form that is open: { type, item }. No item means a new one.
+    const [editing, setEditing] = useState(null);
 
     const loadOverview = useCallback(async () => {
-        const [statsResponse, electionsResponse] = await Promise.all([
-            api.get('/admin/stats'), api.get('/admin/elections'),
+        const [statsResponse, electionsResponse, constituenciesResponse] = await Promise.all([
+            api.get('/admin/stats'), api.get('/admin/elections'), api.get('/public/constituencies'),
         ]);
         setStats(statsResponse.data);
         setElections(electionsResponse.data);
+        setConstituencies(constituenciesResponse.data);
     }, []);
 
     const loadElection = async (id) => {
@@ -54,6 +52,7 @@ const AdminDashboard = () => {
         setDetail(data);
         setResults(resultsResponse?.data ?? null);
         setAudit(null);
+        setEditing(null);
     };
 
     useEffect(() => {
@@ -86,23 +85,35 @@ const AdminDashboard = () => {
         }, 'Election created. Add parties and candidates, then start it.');
     };
 
-    const addParty = (e) => {
+    const addConstituency = (e) => {
         e.preventDefault();
         run(async () => {
-            await api.post(`/admin/elections/${election.id}/parties`, filled(newParty));
-            setNewParty(EMPTY_PARTY);
-            await loadElection(election.id);
-        }, 'Party added');
+            await api.post('/admin/constituencies', newPlace);
+            setNewPlace({ name: '' });
+            const { data } = await api.get('/public/constituencies');
+            setConstituencies(data);
+        }, 'Constituency added');
     };
 
-    const addCandidate = (e) => {
-        e.preventDefault();
+    /** Saves the open form as a new item, or over the item being edited. */
+    const saveItem = (collection, success) => (body) => run(async () => {
+        const path = `/admin/elections/${election.id}/${collection}`;
+        await (editing.item ? api.put(`${path}/${editing.item.id}`, body) : api.post(path, body));
+        await loadElection(election.id);
+    }, success);
+
+    const removeCandidate = (candidate) => {
+        if (!window.confirm(`Remove ${candidate.name} from this election?`)) return;
         run(async () => {
-            await api.post(`/admin/elections/${election.id}/candidates`, filled(newCandidate));
-            setNewCandidate(EMPTY_CANDIDATE);
+            await api.delete(`/admin/elections/${election.id}/candidates/${candidate.id}`);
             await loadElection(election.id);
-        }, 'Candidate added');
+        }, 'Candidate removed');
     };
+
+    const upcoming = election?.status === 'UPCOMING';
+    const places = (detail?.candidates ?? []).map((c) => c.constituency.name);
+    const shortPlaces = [...new Set(places)].filter((name) => places.filter((other) => other === name).length < 2);
+    const ready = places.length > 0 && shortPlaces.length === 0;
 
     const changeStatus = (action, question, success) => {
         if (!window.confirm(question)) return;
@@ -140,7 +151,7 @@ const AdminDashboard = () => {
             )}
 
             <div className="admin-layout">
-                <nav className="admin-nav" aria-label="Elections">
+                <div className="admin-nav">
                     <button className="btn btn-primary" onClick={() => setCreating(true)}>New election</button>
                     <ul>
                         {elections.map((item) => {
@@ -160,7 +171,20 @@ const AdminDashboard = () => {
                             );
                         })}
                     </ul>
-                </nav>
+
+                    <section className="admin-places">
+                        <h2>Constituencies</h2>
+                        <p className="muted">
+                            {constituencies.length
+                                ? constituencies.map((place) => place.name).join(', ')
+                                : 'Add one so voters can register.'}
+                        </p>
+                        <form className="form" onSubmit={addConstituency}>
+                            <Field label="New constituency" name="name" form={newPlace} setForm={setNewPlace} required maxLength={100} />
+                            <button className="btn btn-quiet" disabled={busy}>Add constituency</button>
+                        </form>
+                    </section>
+                </div>
 
                 <div className="admin-main">
                     {creating && (
@@ -200,7 +224,7 @@ const AdminDashboard = () => {
                                 {election.status === 'UPCOMING' && (
                                     <button
                                         className="btn btn-primary"
-                                        disabled={busy || detail.candidates.length < 2}
+                                        disabled={busy || !ready}
                                         onClick={() => changeStatus('start',
                                             'Start this election? Parties and candidates can no longer be changed.',
                                             'Election started')}
@@ -220,45 +244,98 @@ const AdminDashboard = () => {
                                 )}
                             </div>
 
-                            {election.status === 'UPCOMING' && detail.candidates.length < 2 && (
-                                <p className="message waiting">Add at least two candidates to start this election.</p>
+                            {upcoming && !ready && (
+                                <p className="message waiting">
+                                    {shortPlaces.length > 0
+                                        ? `Each constituency needs at least two candidates. Add one more in ${shortPlaces.join(', ')}.`
+                                        : 'Add a party and at least two candidates to start this election.'}
+                                </p>
                             )}
 
                             {results ? (
-                                <div>
+                                <div className="admin-results">
                                     <h3>Results: {results.totalVotes} {results.totalVotes === 1 ? 'vote' : 'votes'}</h3>
-                                    <table className="admin-table">
-                                        <thead><tr><th>Candidate</th><th>Votes</th><th>Share</th></tr></thead>
-                                        <tbody>
-                                            {results.candidates.map((c) => {
-                                                const share = results.totalVotes ? (c.votes / results.totalVotes) * 100 : 0;
-                                                return (
-                                                    <tr key={c.candidateId}>
-                                                        <td><strong>{c.name}</strong><br /><span className="muted">{c.partyName}</span></td>
-                                                        <td>{c.votes}</td>
-                                                        <td className="share">
-                                                            {share.toFixed(1)}%
-                                                            <span className="share-bar"><span style={{ width: `${share}%` }}></span></span>
-                                                        </td>
-                                                    </tr>
-                                                );
-                                            })}
-                                        </tbody>
-                                    </table>
+                                    {results.constituencies.map((place) => (
+                                        <table className="admin-table" key={place.constituencyId}>
+                                            <caption>{place.name}, {place.totalVotes} {place.totalVotes === 1 ? 'vote' : 'votes'}</caption>
+                                            <thead><tr><th>Candidate</th><th>Votes</th><th>Share</th></tr></thead>
+                                            <tbody>
+                                                {place.candidates.map((c) => {
+                                                    const share = place.totalVotes ? (c.votes / place.totalVotes) * 100 : 0;
+                                                    return (
+                                                        <tr key={c.candidateId}>
+                                                            <td><strong>{c.name}</strong><br /><span className="muted">{c.partyName}</span></td>
+                                                            <td>{c.votes}</td>
+                                                            <td className="share">
+                                                                {share.toFixed(1)}%
+                                                                <span className="share-bar"><span style={{ width: `${share}%` }}></span></span>
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    ))}
                                 </div>
-                            ) : detail.candidates.length > 0 && (
-                                <table className="admin-table">
-                                    <thead><tr><th>Candidate</th><th>Party</th><th>Symbol</th></tr></thead>
-                                    <tbody>
-                                        {detail.candidates.map((c) => (
-                                            <tr key={c.id}>
-                                                <td><strong>{c.name}</strong></td>
-                                                <td>{c.partyName}</td>
-                                                <td>{c.partySymbol || 'None'}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                            ) : (
+                                <>
+                                    <div>
+                                        <div className="admin-section-head">
+                                            <h3>Parties</h3>
+                                            {upcoming && (
+                                                <button className="btn btn-quiet" onClick={() => setEditing({ type: 'party' })}>Add party</button>
+                                            )}
+                                        </div>
+                                        {detail.parties.length === 0 && <p className="muted">No parties yet.</p>}
+                                        <ul className="admin-items">
+                                            {detail.parties.map((p) => (
+                                                <li key={p.id}>
+                                                    <div>
+                                                        <strong>{p.partyName}</strong>
+                                                        {p.leaderName && <p className="muted">Led by {p.leaderName}</p>}
+                                                    </div>
+                                                    <PartySymbol party={p} />
+                                                    {upcoming && (
+                                                        <button className="link-button" aria-label={`Edit ${p.partyName}`}
+                                                            onClick={() => setEditing({ type: 'party', item: p })}>Edit</button>
+                                                    )}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <div className="admin-section-head">
+                                            <h3>Candidates</h3>
+                                            {upcoming && (
+                                                <button className="btn btn-quiet"
+                                                    disabled={detail.parties.length === 0 || constituencies.length === 0}
+                                                    onClick={() => setEditing({ type: 'candidate' })}>Add candidate</button>
+                                            )}
+                                        </div>
+                                        {detail.candidates.length === 0 && (
+                                            <p className="muted">No candidates yet. You need a party and a constituency first.</p>
+                                        )}
+                                        <ul className="admin-items">
+                                            {detail.candidates.map((c) => (
+                                                <li key={c.id}>
+                                                    <CandidatePhoto candidate={c} className="admin-photo" />
+                                                    <div>
+                                                        <strong>{c.name}</strong>
+                                                        <p className="muted">{c.party.partyName}, {c.constituency.name}</p>
+                                                    </div>
+                                                    {upcoming && (
+                                                        <span className="btn-row">
+                                                            <button className="link-button" aria-label={`Edit ${c.name}`}
+                                                                onClick={() => setEditing({ type: 'candidate', item: c })}>Edit</button>
+                                                            <button className="link-button" aria-label={`Remove ${c.name}`}
+                                                                onClick={() => removeCandidate(c)}>Remove</button>
+                                                        </span>
+                                                    )}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                </>
                             )}
 
                             {election.status !== 'UPCOMING' && (
@@ -282,37 +359,14 @@ const AdminDashboard = () => {
                         </section>
                     )}
 
-                    {!creating && election?.status === 'UPCOMING' && (
-                        <div className="form-pair">
-                            <form className="panel form" onSubmit={addParty}>
-                                <h2>Add a party</h2>
-                                <Field label="Party name" name="partyName" form={newParty} setForm={setNewParty} required maxLength={100} />
-                                <Field label="Symbol" name="symbol" form={newParty} setForm={setNewParty} maxLength={50} />
-                                <button className="btn btn-quiet" disabled={busy}>Add party</button>
-                            </form>
-
-                            <form className="panel form" onSubmit={addCandidate}>
-                                <h2>Add a candidate</h2>
-                                {detail.parties.length === 0 ? <p className="muted">Add a party first.</p> : (
-                                    <>
-                                        <Field label="Candidate name" name="name" form={newCandidate} setForm={setNewCandidate} required maxLength={100} />
-                                        <label className="field">
-                                            Party
-                                            <select
-                                                value={newCandidate.partyId}
-                                                onChange={(e) => setNewCandidate({ ...newCandidate, partyId: e.target.value })}
-                                                required
-                                            >
-                                                <option value="">Choose a party</option>
-                                                {detail.parties.map((p) => <option key={p.id} value={p.id}>{p.partyName}</option>)}
-                                            </select>
-                                        </label>
-                                        <Field label="Manifesto" name="manifesto" form={newCandidate} setForm={setNewCandidate} maxLength={1000} />
-                                        <button className="btn btn-quiet" disabled={busy}>Add candidate</button>
-                                    </>
-                                )}
-                            </form>
-                        </div>
+                    {!creating && upcoming && editing?.type === 'party' && (
+                        <PartyForm key={editing.item?.id ?? 'new'} party={editing.item} busy={busy}
+                            onSave={saveItem('parties', 'Party saved')} onCancel={() => setEditing(null)} />
+                    )}
+                    {!creating && upcoming && editing?.type === 'candidate' && (
+                        <CandidateForm key={editing.item?.id ?? 'new'} candidate={editing.item} parties={detail.parties}
+                            constituencies={constituencies} busy={busy}
+                            onSave={saveItem('candidates', 'Candidate saved')} onCancel={() => setEditing(null)} />
                     )}
                 </div>
             </div>

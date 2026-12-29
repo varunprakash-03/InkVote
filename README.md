@@ -3,20 +3,28 @@
 [![CI](https://github.com/varunprakash-03/InkVote/actions/workflows/ci.yml/badge.svg)](https://github.com/varunprakash-03/InkVote/actions/workflows/ci.yml)
 
 Face-verified online voting for small elections, such as a student council. A voter logs in, proves who they are with
-a live photo, and casts one secret vote. An admin runs the election and can check the ballots for tampering.
+a live photo, reads about the candidates standing in their constituency, and casts one secret vote. An admin runs the election and can check the ballots for tampering.
 
 The name comes from the ink put on a voter's finger in Indian elections: it shows that you have voted, and stops you
 from voting twice.
 
 This is a portfolio project. It is not suitable for public elections. See [Known limitations](#known-limitations).
 
-![Login, ballot, voter dashboard and election results, with sample data](docs/screenshots.png)
+![Candidate profile, ballot, voter dashboard and election results, with sample data](docs/screenshots.png)
 
 | Folder | Contents |
 |---|---|
 | [`backend`](backend) | Spring Boot 4 API, Java 21, PostgreSQL schema with Flyway |
 | [`frontend`](frontend) | React 19 app for voters and admins |
 | [`ai-service`](ai-service) | FastAPI service for face detection and matching, with [measured accuracy](ai-service#accuracy) |
+
+## Features
+
+- **Voters** choose their constituency when they register, and see only the candidates standing there.
+- **Candidate pages** show the photo, party, party leader, symbol, constituency, manifesto, background, and past terms
+  with the work done in each.
+- **Admins** add constituencies, parties and candidates with their images, and can edit them until the election starts.
+- **Results** are listed per constituency, and only after the election ends.
 
 ## Architecture
 
@@ -63,7 +71,10 @@ sequenceDiagram
 | Guessing at face verification | An attempt is counted before the comparison, so parallel requests cannot get around the limit. Five failures lock it for 15 minutes. |
 | Replacing a face with a stolen password | A face can be registered once. Only an admin can reset it. |
 | Early results | Vote counts are never sent to voters. Admins can read results only after the election ends. |
-| Stored photos | Photos are never saved, only the embedding (512 numbers). |
+| Voting in another constituency | The API compares the candidate's constituency with the voter's own before it accepts a vote. |
+| Changing a candidate during voting | Parties and candidates are locked once the election starts. |
+| Unsafe image uploads | Candidate and symbol images must decode as JPEG or PNG. They are resized and encoded again, which also removes hidden data such as GPS location. |
+| Stored voter photos | A voter's photos are never saved, only the embedding (512 numbers). |
 
 **Trade-off:** the hash chain needs an order, so votes in one election are saved one at a time under a row lock. That
 is fine at this scale. A national system would need one chain per polling station.
@@ -79,8 +90,9 @@ cp .env.example .env        # then replace every CHANGE_ME
 docker compose up --build   # the first build takes several minutes
 ```
 
-Open http://localhost:5173 and log in with `ADMIN_VOTER_ID` and `ADMIN_PASSWORD` from `.env`. Create an election, add a
-party and two candidates, and start it. Then register as a voter in another browser window.
+Open http://localhost:5173 and log in with `ADMIN_VOTER_ID` and `ADMIN_PASSWORD` from `.env`. Add a
+constituency, create an election, add a party and two candidates in that constituency, and start it. Then register as a
+voter in another browser window.
 
 To work on the frontend with live reload, stop its container and run it with Node 22:
 
@@ -95,7 +107,7 @@ npm run dev
 
 | Check | Run locally |
 |---|---|
-| Backend: access rules, parallel voting, lockout, tamper detection | `cd backend && ./mvnw verify` (needs Docker) |
+| Backend: access rules, constituencies, parallel voting, lockout, tamper detection, database upgrade | `cd backend && ./mvnw verify` (needs Docker) |
 | Face service: API and real models | `cd ai-service && pytest` |
 | Frontend: lint and build | `cd frontend && npm run lint && npm run build` |
 | Full stack: website, API, database and face service together | `python scripts/smoke_test.py http://localhost:5173` |
@@ -110,17 +122,22 @@ Errors use the RFC 9457 format: `{"status": 409, "title": "Conflict", "detail": 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | POST | `/api/auth/register`, `/api/auth/login` | open | Create an account, get a token |
-| GET | `/api/voter/status` | voter | Face and voting status |
+| GET | `/api/public/constituencies`, `/api/public/images/{id}` | open | Constituency list, candidate and symbol images |
+| GET | `/api/voter/status` | voter | Constituency, face and voting status |
 | POST | `/api/face/register`, `/api/face/verify` | voter | Upload a photo as `image` |
 | GET | `/api/elections/active` | voter | The active election, as a list |
-| GET | `/api/elections/{id}/candidates` | voter | Candidates, without vote counts |
+| GET | `/api/elections/{id}/candidates` | voter | Profiles of candidates in the voter's constituency, without vote counts |
 | POST | `/api/elections/{id}/votes` | voter | Vote: `{"candidateId": 1}` |
 | GET | `/api/admin/stats` | admin | Totals |
 | GET, POST | `/api/admin/elections` | admin | List or create elections |
+| POST | `/api/admin/constituencies` | admin | Add a constituency |
+| POST | `/api/admin/images` | admin | Upload a photo or symbol as `image`, get its ID |
 | GET | `/api/admin/elections/{id}` | admin | Parties and candidates |
 | POST | `/api/admin/elections/{id}/parties`, `.../candidates` | admin | Only before the election starts |
+| PUT | `.../parties/{partyId}`, `.../candidates/{candidateId}` | admin | Only before the election starts |
+| DELETE | `.../candidates/{candidateId}` | admin | Only before the election starts |
 | POST | `/api/admin/elections/{id}/start`, `.../end` | admin | One election can be active at a time |
-| GET | `/api/admin/elections/{id}/results` | admin | Only after the election ends |
+| GET | `/api/admin/elections/{id}/results` | admin | Per constituency, only after the election ends |
 | GET | `/api/admin/elections/{id}/audit` | admin | Recompute the hash chain and all totals |
 | DELETE | `/api/admin/voters/{voterId}/face` | admin | Let a voter register their face again |
 
@@ -128,6 +145,9 @@ Errors use the RFC 9457 format: `{"status": 409, "title": "Conflict", "detail": 
 
 - **No liveness check.** A good photo or video of the voter may pass face verification.
 - **Anyone can register.** There is no official voter list, so one person could create several accounts.
+- **Voters pick their own constituency.** Nothing checks their address.
+- **Candidate details are not verified.** Voters see what the admin entered, and the page says so.
+- **Small constituencies weaken secrecy.** If only one person votes in a constituency, its result reveals their vote.
 - **Secrecy depends on the database administrator.** The API and the tables do not link voters to ballots, but
   PostgreSQL's internal transaction IDs and logs could.
 - **Tamper-evident, not tamper-proof.** Someone with both the database and the HMAC key could rebuild the chain.

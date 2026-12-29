@@ -41,8 +41,8 @@ public class VoterController {
     }
 
     @GetMapping("/elections/{electionId}/candidates")
-    List<CandidateResponse> candidates(@PathVariable Long electionId) {
-        return electionService.candidatesOfActiveElection(electionId);
+    List<CandidateResponse> candidates(@PathVariable Long electionId, Principal principal) {
+        return electionService.candidatesForVoter(principal.getName(), electionId);
     }
 
     @PostMapping("/elections/{electionId}/votes")

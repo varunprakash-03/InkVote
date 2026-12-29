@@ -12,5 +12,5 @@ public interface PartyRepository extends JpaRepository<Party, Long> {
 
     Optional<Party> findByIdAndElection_Id(Long id, Long electionId);
 
-    boolean existsByElection_IdAndPartyNameIgnoreCase(Long electionId, String partyName);
+    boolean existsByElection_IdAndPartyNameIgnoreCaseAndIdNot(Long electionId, String partyName, Long id);
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppShell from '../../../components/AppShell';
+import { CandidatePhoto, PartySymbol } from '../../../components/CandidatePhoto';
 import api, { errorMessage } from '../../../services/api';
 import './VotingPage.css';
 
@@ -63,7 +64,7 @@ const VotingPage = () => {
             {error && <p className="message error" role="alert">{error}</p>}
             {loading && <p className="muted">Loading candidates...</p>}
             {!loading && !error && candidates.length === 0 && (
-                <p className="panel">No election is open for voting right now.</p>
+                <p className="panel">There is nobody to vote for in your constituency right now.</p>
             )}
 
             {candidates.length > 0 && (
@@ -71,12 +72,12 @@ const VotingPage = () => {
                     {candidates.map((candidate, index) => (
                         <li key={candidate.id}>
                             <span className="ballot-number" aria-hidden="true">{index + 1}</span>
+                            <CandidatePhoto candidate={candidate} />
                             <div className="ballot-candidate">
                                 <h2>{candidate.name}</h2>
-                                <p>{candidate.partyName}</p>
-                                {candidate.manifesto && <p className="muted">{candidate.manifesto}</p>}
+                                <p>{candidate.party.partyName}</p>
                             </div>
-                            {candidate.partySymbol && <span className="ballot-symbol">{candidate.partySymbol}</span>}
+                            <PartySymbol party={candidate.party} className="ballot-symbol" />
                             <button
                                 className="btn btn-primary"
                                 onClick={() => handleSelectCandidate(candidate)}
@@ -96,10 +97,16 @@ const VotingPage = () => {
                 onCancel={(e) => submitting && e.preventDefault()}
             >
                 <h2 id="ballot-dialog-title">Confirm your vote</h2>
-                <div className="ballot-choice">
-                    <strong>{selectedCandidate?.name}</strong>
-                    <span>{selectedCandidate?.partyName}</span>
-                </div>
+                {selectedCandidate && (
+                    <div className="ballot-choice">
+                        <CandidatePhoto candidate={selectedCandidate} />
+                        <div>
+                            <strong>{selectedCandidate.name}</strong>
+                            <p>{selectedCandidate.party.partyName}</p>
+                        </div>
+                        <PartySymbol party={selectedCandidate.party} />
+                    </div>
+                )}
                 <p>You cannot change your vote after this.</p>
                 <div className="btn-row">
                     <button className="btn btn-primary" onClick={handleConfirmVote} disabled={submitting}>

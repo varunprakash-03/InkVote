@@ -69,7 +69,8 @@ a {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -81,6 +82,15 @@ select {
 
 .muted {
   color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Buttons */
@@ -137,8 +147,7 @@ select {
   font-weight: 600;
 }
 
-.field input,
-.field select {
+.field :is(input, select, textarea) {
   display: block;
   width: 100%;
   min-height: 44px;
@@ -148,6 +157,26 @@ select {
   border-radius: 4px;
   background: var(--surface);
   font-weight: 400;
+}
+
+.field input[type='file'] {
+  padding: 0.5rem;
+}
+
+.field textarea {
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.link-button {
+  padding: 0.4rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .field small {
