@@ -48,14 +48,19 @@ abstract class IntegrationTest {
     @MockitoBean
     AiFaceClient aiFaceClient;
 
+    long north;
+    long south;
     long electionId;
     long candidateA;
     long candidateB;
 
     @BeforeEach
     void resetData() {
-        jdbc.execute("TRUNCATE ballot, participation, candidate, party, election RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE ballot, participation, candidate, party, election, stored_image RESTART IDENTITY CASCADE");
         jdbc.update("DELETE FROM voter WHERE role = 'VOTER'");
+        jdbc.update("DELETE FROM constituency");
+        north = createConstituency("North");
+        south = createConstituency("South");
         electionId = createElection("ACTIVE");
         candidateA = createCandidate(electionId, "Asha");
         candidateB = createCandidate(electionId, "Bala");
@@ -66,18 +71,28 @@ abstract class IntegrationTest {
                 Long.class, status, "0".repeat(64));
     }
 
+    long createConstituency(String name) {
+        return jdbc.queryForObject("INSERT INTO constituency (name) VALUES (?) RETURNING id", Long.class, name);
+    }
+
+    /** Everyone lives and stands in North unless a test says otherwise. */
     long createCandidate(long election, String name) {
+        return createCandidate(election, name, north);
+    }
+
+    long createCandidate(long election, String name, long constituency) {
         long party = jdbc.queryForObject("INSERT INTO party (party_name, election_id) VALUES (?, ?) RETURNING id",
                 Long.class, "Party of " + name, election);
         return jdbc.queryForObject(
-                "INSERT INTO candidate (candidate_name, election_id, party_id) VALUES (?, ?, ?) RETURNING id",
-                Long.class, name, election, party);
+                "INSERT INTO candidate (candidate_name, election_id, party_id, constituency_id) "
+                        + "VALUES (?, ?, ?, ?) RETURNING id",
+                Long.class, name, election, party, constituency);
     }
 
     /** A voter whose face is registered but not verified. */
     void createVoter(String voterId) {
-        jdbc.update("INSERT INTO voter (full_name, voter_id, password, role, face_embedding) "
-                + "VALUES ('Test Voter', ?, 'x', 'VOTER', '[0.1]')", voterId);
+        jdbc.update("INSERT INTO voter (full_name, voter_id, password, role, face_embedding, constituency_id) "
+                + "VALUES ('Test Voter', ?, 'x', 'VOTER', '[0.1]', ?)", voterId, north);
     }
 
     void createVerifiedVoter(String voterId) {

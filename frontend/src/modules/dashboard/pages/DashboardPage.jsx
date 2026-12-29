@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import AppShell from '../../../components/AppShell';
+import { CandidatePhoto, PartySymbol } from '../../../components/CandidatePhoto';
 import InkMark from '../../../components/InkMark';
 import { useAuth } from '../../../context/auth';
 import api, { errorMessage } from '../../../services/api';
@@ -14,15 +15,23 @@ const DashboardPage = () => {
     const navigate = useNavigate();
     const [status, setStatus] = useState(null);
     const [election, setElection] = useState(null);
+    const [candidates, setCandidates] = useState([]);
     const [error, setError] = useState('');
 
     useEffect(() => {
-        Promise.all([api.get('/voter/status'), api.get('/elections/active')])
-            .then(([statusResponse, elections]) => {
-                setElection(elections.data[0] ?? null);
-                setStatus(statusResponse.data);
-            })
-            .catch((err) => setError(errorMessage(err)));
+        const load = async () => {
+            const [statusResponse, elections] = await Promise.all([
+                api.get('/voter/status'), api.get('/elections/active'),
+            ]);
+            const active = elections.data[0] ?? null;
+            if (active) {
+                const { data } = await api.get(`/elections/${active.id}/candidates`);
+                setCandidates(data);
+            }
+            setElection(active);
+            setStatus(statusResponse.data);
+        };
+        load().catch((err) => setError(errorMessage(err)));
     }, []);
 
     if (!status) {
@@ -33,7 +42,7 @@ const DashboardPage = () => {
         );
     }
 
-    const { faceRegistered, hasVoted } = status;
+    const { faceRegistered, hasVoted, constituencyName } = status;
     const steps = [
         { title: 'Register your face', text: 'Done once, with your camera.', done: faceRegistered },
         { title: 'Verify your face', text: 'Done each time you vote. It lasts 2 minutes.', done: hasVoted },
@@ -96,7 +105,7 @@ const DashboardPage = () => {
                                     Register your face
                                 </button>
                             )}
-                            {faceRegistered && election && (
+                            {faceRegistered && candidates.length > 0 && (
                                 <button className="btn btn-primary" onClick={() => navigate('/face-verification')}>
                                     Verify and vote
                                 </button>
@@ -110,6 +119,7 @@ const DashboardPage = () => {
                     <dl>
                         <div><dt>Name</dt><dd>{user.fullName}</dd></div>
                         <div><dt>Voter ID</dt><dd>{user.voterId}</dd></div>
+                        <div><dt>Constituency</dt><dd>{constituencyName}</dd></div>
                         <div>
                             <dt>Face</dt>
                             <dd><span className={`tag ${faceRegistered ? 'good' : 'waiting'}`}>
@@ -127,6 +137,30 @@ const DashboardPage = () => {
                     </dl>
                 </aside>
             </div>
+
+            {election && (
+                <section className="standing">
+                    <h2>Candidates in {constituencyName}</h2>
+                    {candidates.length === 0 && (
+                        <p className="muted">Nobody is standing in your constituency in this election.</p>
+                    )}
+                    <ul className="standing-list">
+                        {candidates.map((candidate) => (
+                            <li key={candidate.id}>
+                                <CandidatePhoto candidate={candidate} className="standing-photo" />
+                                <div>
+                                    <h3>{candidate.name}</h3>
+                                    <p className="muted">{candidate.party.partyName}</p>
+                                    <Link to={`/elections/${election.id}/candidates/${candidate.id}`}>
+                                        View profile<span className="visually-hidden"> of {candidate.name}</span>
+                                    </Link>
+                                </div>
+                                <PartySymbol party={candidate.party} />
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
         </AppShell>
     );
 };

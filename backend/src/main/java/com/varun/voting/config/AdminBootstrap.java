@@ -27,7 +27,7 @@ public class AdminBootstrap implements ApplicationRunner {
             return;
         }
         voterRepository.save(new Voter("System Admin", admin.voterId(),
-                passwordEncoder.encode(admin.password()), Role.ADMIN));
+                passwordEncoder.encode(admin.password()), Role.ADMIN, null));
         log.info("Created the initial admin account");
     }
 }

@@ -1,0 +1,103 @@
+.profile-back {
+  margin-bottom: 1.25rem;
+}
+
+.profile {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.profile-side {
+  display: grid;
+  gap: 1rem;
+}
+
+.profile-photo {
+  width: 100%;
+  border-radius: 10px;
+  font-size: 5rem;
+}
+
+.profile-symbol {
+  padding: 0.75rem;
+  font-size: 1.1rem;
+}
+
+.profile-symbol img {
+  width: 96px;
+  height: 96px;
+}
+
+.profile-main {
+  display: grid;
+  gap: 2.25rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-main h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.profile-main h2 {
+  margin-bottom: 0.5rem;
+}
+
+.profile-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.5rem;
+  margin: 1rem 0 0;
+}
+
+.profile-facts dt {
+  color: var(--muted);
+}
+
+.profile-facts dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.profile-text {
+  white-space: pre-line;
+}
+
+.terms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.terms li {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.term-years {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+@media (max-width: 760px) {
+  .profile {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .profile-side {
+    grid-template-columns: minmax(0, 200px) auto;
+    align-items: end;
+    justify-content: start;
+  }
+
+  .terms li {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+  }
+}

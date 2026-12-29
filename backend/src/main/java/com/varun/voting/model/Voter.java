@@ -7,6 +7,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.ManyToOne;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -36,6 +38,10 @@ public class Voter {
     @Column(nullable = false)
     private Role role;
 
+    /** Null only for admins. Chosen at registration. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Constituency constituency;
+
     /** JSON array of floats. The photo it came from is never stored. */
     private String faceEmbedding;
 
@@ -45,11 +51,12 @@ public class Voter {
 
     private Instant faceLockedUntil;
 
-    public Voter(String fullName, String voterId, String passwordHash, Role role) {
+    public Voter(String fullName, String voterId, String passwordHash, Role role, Constituency constituency) {
         this.fullName = fullName;
         this.voterId = voterId;
         this.password = passwordHash;
         this.role = role;
+        this.constituency = constituency;
     }
 
     public boolean isFaceRegistered() {

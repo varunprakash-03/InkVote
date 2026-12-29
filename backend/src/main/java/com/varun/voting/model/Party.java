@@ -11,6 +11,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.util.UUID;
+
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -23,14 +25,24 @@ public class Party {
     @Column(nullable = false)
     private String partyName;
 
+    /** What the symbol shows, such as "Lamp". */
     private String symbol;
+
+    private String leaderName;
+
+    private UUID symbolImageId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Election election;
 
-    public Party(String partyName, String symbol, Election election) {
+    public Party(Election election) {
+        this.election = election;
+    }
+
+    public void update(String partyName, String symbol, String leaderName, UUID symbolImageId) {
         this.partyName = partyName;
         this.symbol = symbol;
-        this.election = election;
+        this.leaderName = leaderName;
+        this.symbolImageId = symbolImageId;
     }
 }

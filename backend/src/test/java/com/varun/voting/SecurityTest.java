@@ -48,8 +48,8 @@ class SecurityTest extends IntegrationTest {
 
     @Test
     void registerThenLogin() throws Exception {
-        json("/api/auth/register", "{\"fullName\":\"Ravi\",\"voterId\":\"RAVI01\",\"password\":\"password1\"}", 201);
-        json("/api/auth/register", "{\"fullName\":\"Ravi\",\"voterId\":\"RAVI01\",\"password\":\"password1\"}", 409);
+        json("/api/auth/register", "{\"fullName\":\"Ravi\",\"voterId\":\"RAVI01\",\"password\":\"password1\",\"constituencyId\":" + north + "}", 201);
+        json("/api/auth/register", "{\"fullName\":\"Ravi\",\"voterId\":\"RAVI01\",\"password\":\"password1\",\"constituencyId\":" + north + "}", 409);
         json("/api/auth/login", "{\"voterId\":\"RAVI01\",\"password\":\"password1\"}", 200)
                 .andExpect(jsonPath("$.token").exists()).andExpect(jsonPath("$.role").value("VOTER"));
         json("/api/auth/login", "{\"voterId\":\"RAVI01\",\"password\":\"wrong\"}", 401);

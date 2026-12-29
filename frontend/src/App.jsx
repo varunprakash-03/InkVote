@@ -11,6 +11,7 @@ import DashboardPage from './modules/dashboard/pages/DashboardPage';
 import FaceVerificationPage from './modules/face-verification/pages/FaceVerificationPage';
 import VotingPage from './modules/voting/pages/VotingPage';
 import VoteConfirmationPage from './modules/voting/pages/VoteConfirmationPage';
+import CandidatePage from './modules/candidates/pages/CandidatePage';
 import FaceRegisterPage from './modules/face-register/pages/FaceRegisterPage';
 
 
@@ -37,6 +38,7 @@ function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
              <Route path="/face-register" element={<FaceRegisterPage />} />  
             <Route path="/face-verification" element={<FaceVerificationPage />} />
+            <Route path="/elections/:electionId/candidates/:candidateId" element={<CandidatePage />} />
             <Route path="/voting" element={<VotingPage />} />
             <Route path="/vote-confirmation" element={<VoteConfirmationPage />} />
           </Route>

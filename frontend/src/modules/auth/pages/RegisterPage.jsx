@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api, { errorMessage } from '../../../services/api';
 import AuthLayout from './AuthLayout';
@@ -7,12 +7,21 @@ const RegisterPage = () => {
     const [formData, setFormData] = useState({
         fullName: '',
         voterId: '',
+        constituencyId: '',
         password: '',
         confirmPassword: ''
     });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+
+    const [constituencies, setConstituencies] = useState(null);
+
+    useEffect(() => {
+        api.get('/public/constituencies')
+            .then(({ data }) => setConstituencies(data))
+            .catch((err) => setError(errorMessage(err)));
+    }, []);
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -32,6 +41,7 @@ const RegisterPage = () => {
             await api.post('/auth/register', {
                 fullName: formData.fullName,
                 voterId: formData.voterId,
+                constituencyId: formData.constituencyId,
                 password: formData.password
             });
             navigate('/', { state: { registered: true } });
@@ -55,6 +65,19 @@ const RegisterPage = () => {
                     <input id="voterId" name="voterId" value={formData.voterId} onChange={handleChange}
                         autoComplete="username" minLength={4} maxLength={30} required />
                     <small>4 to 30 letters, digits, dashes or underscores</small>
+                </label>
+                <label className="field">
+                    Constituency
+                    <select id="constituencyId" name="constituencyId" value={formData.constituencyId}
+                        onChange={handleChange} required>
+                        <option value="">Choose where you vote</option>
+                        {constituencies?.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}
+                    </select>
+                    <small>
+                        {constituencies?.length === 0
+                            ? 'Registration opens after the admin adds constituencies.'
+                            : 'You cannot change this later.'}
+                    </small>
                 </label>
                 <label className="field">
                     Password

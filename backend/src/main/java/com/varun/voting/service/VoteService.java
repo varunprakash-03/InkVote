@@ -45,6 +45,9 @@ public class VoteService {
         }
         Candidate candidate = candidateRepository.findByIdAndElection_Id(candidateId, electionId)
                 .orElseThrow(() -> ApiException.notFound("Candidate not found in this election"));
+        if (!candidate.getConstituency().getId().equals(voter.getConstituency().getId())) {
+            throw ApiException.forbidden("This candidate is not standing in your constituency");
+        }
         if (voterRepository.consumeFaceVerification(voter.getId(), Instant.now()) == 0) {
             throw ApiException.forbidden("Face verification is missing or has expired. Verify your face again.");
         }
