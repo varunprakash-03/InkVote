@@ -11,12 +11,13 @@ import java.util.Optional;
 
 public interface CandidateRepository extends JpaRepository<Candidate, Long> {
 
-    @EntityGraph(attributePaths = "party")
+    @EntityGraph(attributePaths = {"party", "constituency"})
     List<Candidate> findByElection_IdOrderById(Long electionId);
 
-    Optional<Candidate> findByIdAndElection_Id(Long id, Long electionId);
+    @EntityGraph(attributePaths = {"party", "constituency"})
+    List<Candidate> findByElection_IdAndConstituency_IdOrderById(Long electionId, Long constituencyId);
 
-    long countByElection_Id(Long electionId);
+    Optional<Candidate> findByIdAndElection_Id(Long id, Long electionId);
 
     @Modifying
     @Query("update Candidate c set c.voteCount = c.voteCount + 1 where c.id = :id")

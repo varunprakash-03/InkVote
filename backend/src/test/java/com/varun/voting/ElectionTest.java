@@ -32,11 +32,11 @@ class ElectionTest extends IntegrationTest {
         admin(base + "/parties", "{\"partyName\":\"Green\",\"symbol\":\"Leaf\"}").andExpect(status().isCreated());
         admin(base + "/parties", "{\"partyName\":\"green\"}").andExpect(status().isConflict());
         long party = jdbc.queryForObject("SELECT id FROM party WHERE election_id = ?", Long.class, id);
-        admin(base + "/candidates", "{\"name\":\"Devi\",\"partyId\":" + party + "}").andExpect(status().isCreated());
-        admin(base + "/candidates", "{\"name\":\"Eshan\",\"partyId\":" + party + "}").andExpect(status().isCreated());
-        admin(base + "/candidates", "{\"name\":\"Wrong\",\"partyId\":1}").andExpect(status().isNotFound());
+        admin(base + "/candidates", "{\"name\":\"Devi\",\"partyId\":" + party + ",\"constituencyId\":" + north + "}").andExpect(status().isCreated());
+        admin(base + "/candidates", "{\"name\":\"Eshan\",\"partyId\":" + party + ",\"constituencyId\":" + north + "}").andExpect(status().isCreated());
+        admin(base + "/candidates", "{\"name\":\"Wrong\",\"partyId\":1,\"constituencyId\":" + north + "}").andExpect(status().isNotFound());
         admin(base + "/start", "").andExpect(jsonPath("$.status").value("ACTIVE"));
-        admin(base + "/candidates", "{\"name\":\"Late\",\"partyId\":" + party + "}").andExpect(status().isConflict());
+        admin(base + "/candidates", "{\"name\":\"Late\",\"partyId\":" + party + ",\"constituencyId\":" + north + "}").andExpect(status().isConflict());
         admin(base + "/end", "").andExpect(jsonPath("$.status").value("COMPLETED"));
         admin(base + "/end", "").andExpect(status().isConflict());
     }
@@ -61,7 +61,7 @@ class ElectionTest extends IntegrationTest {
         admin("/api/admin/elections/" + electionId + "/end", "").andExpect(status().isOk());
         mvc.perform(asAdmin(get(results))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalVotes").value(1))
-                .andExpect(jsonPath("$.candidates[0].name").value("Bala"));
+                .andExpect(jsonPath("$.constituencies[0].candidates[0].name").value("Bala"));
         mvc.perform(asVoter("VOTER1", get(results))).andExpect(status().isForbidden());
     }
 

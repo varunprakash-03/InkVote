@@ -3,16 +3,20 @@ package com.varun.voting.controller;
 import com.varun.voting.dto.AuditResponse;
 import com.varun.voting.dto.CandidateRequest;
 import com.varun.voting.dto.CandidateResponse;
+import com.varun.voting.dto.ConstituencyRequest;
+import com.varun.voting.dto.ConstituencyResponse;
 import com.varun.voting.dto.ElectionDetailResponse;
 import com.varun.voting.dto.ElectionRequest;
 import com.varun.voting.dto.ElectionResponse;
 import com.varun.voting.dto.ElectionResultResponse;
+import com.varun.voting.dto.ImageResponse;
 import com.varun.voting.dto.PartyRequest;
 import com.varun.voting.dto.PartyResponse;
 import com.varun.voting.dto.StatsResponse;
 import com.varun.voting.service.BallotChain;
 import com.varun.voting.service.ElectionService;
 import com.varun.voting.service.FaceService;
+import com.varun.voting.service.ImageService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,11 +24,15 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -35,6 +43,7 @@ public class AdminController {
     private final ElectionService electionService;
     private final BallotChain ballotChain;
     private final FaceService faceService;
+    private final ImageService imageService;
 
     @GetMapping("/stats")
     StatsResponse stats() {
@@ -63,10 +72,41 @@ public class AdminController {
         return electionService.addParty(id, request);
     }
 
+    @PutMapping("/elections/{id}/parties/{partyId}")
+    PartyResponse updateParty(@PathVariable Long id, @PathVariable Long partyId,
+                              @Valid @RequestBody PartyRequest request) {
+        return electionService.updateParty(id, partyId, request);
+    }
+
     @PostMapping("/elections/{id}/candidates")
     @ResponseStatus(HttpStatus.CREATED)
     CandidateResponse addCandidate(@PathVariable Long id, @Valid @RequestBody CandidateRequest request) {
         return electionService.addCandidate(id, request);
+    }
+
+    @PutMapping("/elections/{id}/candidates/{candidateId}")
+    CandidateResponse updateCandidate(@PathVariable Long id, @PathVariable Long candidateId,
+                                      @Valid @RequestBody CandidateRequest request) {
+        return electionService.updateCandidate(id, candidateId, request);
+    }
+
+    @DeleteMapping("/elections/{id}/candidates/{candidateId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeCandidate(@PathVariable Long id, @PathVariable Long candidateId) {
+        electionService.removeCandidate(id, candidateId);
+    }
+
+    @PostMapping("/constituencies")
+    @ResponseStatus(HttpStatus.CREATED)
+    ConstituencyResponse addConstituency(@Valid @RequestBody ConstituencyRequest request) {
+        return electionService.addConstituency(request);
+    }
+
+    /** Upload a candidate photo or party symbol first, then send its id with the candidate or party. */
+    @PostMapping("/images")
+    @ResponseStatus(HttpStatus.CREATED)
+    ImageResponse uploadImage(@RequestParam MultipartFile image) throws IOException {
+        return new ImageResponse(imageService.store(image.getBytes()));
     }
 
     @PostMapping("/elections/{id}/start")
