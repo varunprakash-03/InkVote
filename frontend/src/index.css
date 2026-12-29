@@ -1,0 +1,215 @@
+/* Design tokens. Every colour in the app comes from this list. */
+:root {
+  --ink: #2b1d57;          /* indelible-ink violet: top bar, main buttons */
+  --ink-strong: #1d1240;
+  --ink-soft: #ece9f6;     /* selected rows, quiet highlights */
+  --violet: #6b4fd0;       /* focus rings, result bars, the ink mark */
+  --violet-light: #b3a0ff; /* the ink mark on dark backgrounds */
+  --ground: #f2f3f7;
+  --surface: #ffffff;
+  --line: #d6d6e2;
+  --line-strong: #85839a;
+  --text: #1c1830;
+  --muted: #5a566e;
+  --green: #1b6e45;
+  --green-soft: #e0f2e8;
+  --amber: #7d5000;
+  --amber-soft: #fcefd2;
+  --red: #b0261c;
+  --red-soft: #fbe6e3;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font-family: 'Anek Latin Variable', 'Segoe UI', sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  font-stretch: 112%;
+}
+
+h2 {
+  font-size: 1.3rem;
+  font-weight: 650;
+}
+
+h3 {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+p {
+  margin: 0;
+  max-width: 65ch;
+}
+
+a {
+  color: var(--ink);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Buttons */
+.btn {
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--ink);
+  color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--ink-strong);
+}
+
+.btn-quiet {
+  background: var(--surface);
+  border-color: var(--line-strong);
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background: var(--ink-soft);
+}
+
+.btn-danger {
+  background: var(--red);
+  color: white;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #8c1b13;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* Forms */
+.field {
+  display: block;
+  font-weight: 600;
+}
+
+.field input,
+.field select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  font-weight: 400;
+}
+
+.field small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+/* Panels, messages and status tags */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 1.5rem;
+}
+
+.message {
+  max-width: none;
+  padding: 0.75rem 1rem;
+  border-radius: 4px;
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 550;
+}
+
+.message.error {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.message.waiting {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.tag {
+  flex: none;
+  padding: 0.1rem 0.6rem;
+  border-radius: 4px;
+  background: var(--ink-soft);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tag.good {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.tag.waiting {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

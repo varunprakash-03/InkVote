@@ -1,0 +1,33 @@
+.camera {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--ink-strong);
+  color: #cfc6ee;
+}
+
+.camera video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1); /* mirror, as people expect. The captured photo is not mirrored. */
+}
+
+.camera-guide {
+  position: relative;
+  height: 78%;
+  aspect-ratio: 3 / 4;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 100vmax rgb(29 18 64 / 0.45);
+}
+
+.camera-page {
+  display: grid;
+  gap: 1.25rem;
+}

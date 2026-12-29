@@ -1,0 +1,127 @@
+.voter-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.voter-election {
+  display: grid;
+  justify-items: start;
+  gap: 2rem;
+  padding: 2rem;
+}
+
+.voter-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.steps {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  position: relative;
+  display: flex;
+  gap: 1rem;
+  padding-bottom: 1.5rem;
+}
+
+.steps li:last-child {
+  padding-bottom: 0;
+}
+
+.steps li:not(:last-child)::before {
+  position: absolute;
+  top: 36px;
+  bottom: 0;
+  left: 17px;
+  width: 2px;
+  background: var(--line);
+  content: '';
+}
+
+.step-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.steps .current .step-number {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: white;
+}
+
+.steps .done .step-number {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+}
+
+.voter-done {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  width: 100%;
+  overflow: hidden;
+  padding: 1.25rem 1.5rem 0;
+  border-radius: 6px;
+  background: var(--ink-soft);
+}
+
+.voter-done .ink-mark {
+  flex: none;
+  height: 110px;
+  color: var(--ink);
+}
+
+.voter-done > div {
+  padding-bottom: 1.25rem;
+}
+
+.voter-details dl {
+  margin: 0.75rem 0 0;
+}
+
+.voter-details dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.voter-details dt {
+  color: var(--muted);
+}
+
+.voter-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  text-align: right;
+}
+
+@media (max-width: 860px) {
+  .voter-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .voter-election {
+    padding: 1.25rem;
+  }
+}

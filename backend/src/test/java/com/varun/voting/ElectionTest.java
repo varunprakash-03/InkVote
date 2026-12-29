@@ -1,0 +1,80 @@
+package com.varun.voting;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.ResultActions;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+class ElectionTest extends IntegrationTest {
+
+    @Test
+    void creatingAnElectionLeavesTheActiveOneRunning() throws Exception {
+        admin("/api/admin/elections", "{\"title\":\"Next\"}").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("UPCOMING"));
+        createVoter("VOTER1");
+        mvc.perform(asVoter("VOTER1", get("/api/elections/active"))).andExpect(jsonPath("$[0].id").value(electionId));
+    }
+
+    @Test
+    void fullLifecycle() throws Exception {
+        admin("/api/admin/elections/" + electionId + "/end", "").andExpect(status().isOk());
+        long id = electionId + 1;
+        admin("/api/admin/elections", "{\"title\":\"Next\"}").andExpect(jsonPath("$.id").value(id));
+        String base = "/api/admin/elections/" + id;
+        admin(base + "/start", "").andExpect(status().isConflict());
+        admin(base + "/parties", "{\"partyName\":\"Green\",\"symbol\":\"Leaf\"}").andExpect(status().isCreated());
+        admin(base + "/parties", "{\"partyName\":\"green\"}").andExpect(status().isConflict());
+        long party = jdbc.queryForObject("SELECT id FROM party WHERE election_id = ?", Long.class, id);
+        admin(base + "/candidates", "{\"name\":\"Devi\",\"partyId\":" + party + "}").andExpect(status().isCreated());
+        admin(base + "/candidates", "{\"name\":\"Eshan\",\"partyId\":" + party + "}").andExpect(status().isCreated());
+        admin(base + "/candidates", "{\"name\":\"Wrong\",\"partyId\":1}").andExpect(status().isNotFound());
+        admin(base + "/start", "").andExpect(jsonPath("$.status").value("ACTIVE"));
+        admin(base + "/candidates", "{\"name\":\"Late\",\"partyId\":" + party + "}").andExpect(status().isConflict());
+        admin(base + "/end", "").andExpect(jsonPath("$.status").value("COMPLETED"));
+        admin(base + "/end", "").andExpect(status().isConflict());
+    }
+
+    @Test
+    void onlyOneElectionCanBeActive() throws Exception {
+        long second = createElection("UPCOMING");
+        createCandidate(second, "Farah");
+        createCandidate(second, "Gopal");
+        admin("/api/admin/elections/" + second + "/start", "").andExpect(status().isConflict());
+    }
+
+    @Test
+    void resultsStayHiddenUntilTheElectionEnds() throws Exception {
+        createVerifiedVoter("VOTER1");
+        mvc.perform(vote("VOTER1", electionId, candidateB)).andExpect(status().isCreated());
+        String results = "/api/admin/elections/" + electionId + "/results";
+        mvc.perform(asAdmin(get(results))).andExpect(status().isConflict());
+        mvc.perform(asVoter("VOTER1", get("/api/elections/{id}/candidates", electionId)))
+                .andExpect(status().isOk()).andExpect(content().string(not(containsString("ote"))));
+
+        admin("/api/admin/elections/" + electionId + "/end", "").andExpect(status().isOk());
+        mvc.perform(asAdmin(get(results))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalVotes").value(1))
+                .andExpect(jsonPath("$.candidates[0].name").value("Bala"));
+        mvc.perform(asVoter("VOTER1", get(results))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsInvalidElections() throws Exception {
+        admin("/api/admin/elections", "{\"title\":\" \"}").andExpect(status().isBadRequest());
+        admin("/api/admin/elections", "{\"title\":\"X\",\"startDate\":\"2027-02-01\",\"endDate\":\"2027-01-01\"}")
+                .andExpect(status().isBadRequest());
+        mvc.perform(asAdmin(get("/api/admin/elections/9999"))).andExpect(status().isNotFound());
+        mvc.perform(asAdmin(get("/api/admin/elections/abc"))).andExpect(status().isBadRequest());
+    }
+
+    private ResultActions admin(String path, String body) throws Exception {
+        return mvc.perform(asAdmin(post(path)).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+}

@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+.env
+.idea/
+.vscode/
+# Never commit photos of people.
+*.jpg
+*.jpeg
+*.png
