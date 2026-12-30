@@ -66,6 +66,28 @@ class ElectionTest extends IntegrationTest {
     }
 
     @Test
+    void votersSeeResultsAndTurnoutOnlyAfterTheElectionEnds() throws Exception {
+        createVerifiedVoter("VOTER1");
+        addToRoll("VOTER1", "Test Voter", north);
+        addToRoll("VOTER2", "Someone Else", north);
+        addToRoll("VOTER3", "Far Away", south);
+        mvc.perform(vote("VOTER1", electionId, candidateB)).andExpect(status().isCreated());
+        String results = "/api/elections/" + electionId + "/results";
+        mvc.perform(asVoter("VOTER1", get(results))).andExpect(status().isConflict());
+        mvc.perform(asVoter("VOTER1", get("/api/elections/completed"))).andExpect(jsonPath("$.length()").value(0));
+
+        admin("/api/admin/elections/" + electionId + "/end", "").andExpect(status().isOk());
+        addToRoll("LATE01", "Added Later", north);
+        mvc.perform(asVoter("VOTER1", get("/api/elections/completed"))).andExpect(jsonPath("$[0].id").value(electionId));
+        mvc.perform(asVoter("VOTER1", get(results))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.constituencies.length()").value(1))
+                .andExpect(jsonPath("$.constituencies[0].state").value("Test State"))
+                .andExpect(jsonPath("$.constituencies[0].totalVotes").value(1))
+                .andExpect(jsonPath("$.constituencies[0].votersOnList").value(2))
+                .andExpect(jsonPath("$.constituencies[0].candidates[0].name").value("Bala"));
+    }
+
+    @Test
     void rejectsInvalidElections() throws Exception {
         admin("/api/admin/elections", "{\"title\":\" \"}").andExpect(status().isBadRequest());
         admin("/api/admin/elections", "{\"title\":\"X\",\"startDate\":\"2027-02-01\",\"endDate\":\"2027-01-01\"}")

@@ -1,6 +1,7 @@
 package com.varun.voting.controller;
 
 import com.varun.voting.dto.FaceVerificationResponse;
+import com.varun.voting.dto.LivenessChallengeResponse;
 import com.varun.voting.dto.MessageResponse;
 import com.varun.voting.exception.ApiException;
 import com.varun.voting.service.FaceService;
@@ -16,6 +17,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.security.Principal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 @RestController
@@ -34,9 +37,19 @@ public class FaceController {
         return new MessageResponse("Face registered successfully");
     }
 
+    /** Asks for the head turns. Answer with /verify before they expire. */
+    @PostMapping("/challenge")
+    LivenessChallengeResponse challenge(Principal principal) {
+        return faceService.challenge(principal.getName());
+    }
+
     @PostMapping("/verify")
-    FaceVerificationResponse verify(@RequestParam MultipartFile image, Principal principal) throws IOException {
-        return faceService.verify(principal.getName(), read(image));
+    FaceVerificationResponse verify(@RequestParam List<MultipartFile> frames, Principal principal) throws IOException {
+        List<byte[]> images = new ArrayList<>();
+        for (MultipartFile frame : frames) {
+            images.add(read(frame));
+        }
+        return faceService.verify(principal.getName(), images);
     }
 
     private static byte[] read(MultipartFile image) throws IOException {

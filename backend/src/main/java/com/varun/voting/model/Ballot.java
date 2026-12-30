@@ -42,11 +42,16 @@ public class Ballot {
     @Column(nullable = false)
     private String hash;
 
-    public Ballot(Election election, Candidate candidate, long position, String previousHash, String hash) {
+    /** Null for ballots cast before receipts existed. */
+    private String receiptHash;
+
+    public Ballot(Election election, Candidate candidate, long position, String previousHash, String receiptHash,
+                  String hash) {
         this.election = election;
         this.candidate = candidate;
         this.position = position;
         this.previousHash = previousHash;
+        this.receiptHash = receiptHash;
         this.hash = hash;
     }
 }

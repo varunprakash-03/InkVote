@@ -10,13 +10,18 @@ import com.varun.voting.dto.ElectionRequest;
 import com.varun.voting.dto.ElectionResponse;
 import com.varun.voting.dto.ElectionResultResponse;
 import com.varun.voting.dto.ImageResponse;
+import com.varun.voting.dto.MessageResponse;
 import com.varun.voting.dto.PartyRequest;
 import com.varun.voting.dto.PartyResponse;
 import com.varun.voting.dto.StatsResponse;
+import com.varun.voting.dto.VoterRollEntryRequest;
+import com.varun.voting.dto.VoterRollEntryResponse;
+import com.varun.voting.dto.VoterRollImportResponse;
 import com.varun.voting.service.BallotChain;
 import com.varun.voting.service.ElectionService;
 import com.varun.voting.service.FaceService;
 import com.varun.voting.service.ImageService;
+import com.varun.voting.service.VoterRollService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -44,6 +49,7 @@ public class AdminController {
     private final BallotChain ballotChain;
     private final FaceService faceService;
     private final ImageService imageService;
+    private final VoterRollService voterRollService;
 
     @GetMapping("/stats")
     StatsResponse stats() {
@@ -100,6 +106,30 @@ public class AdminController {
     @ResponseStatus(HttpStatus.CREATED)
     ConstituencyResponse addConstituency(@Valid @RequestBody ConstituencyRequest request) {
         return electionService.addConstituency(request);
+    }
+
+    @GetMapping("/voter-roll")
+    List<VoterRollEntryResponse> voterRoll(@RequestParam(defaultValue = "") String search) {
+        return voterRollService.search(search);
+    }
+
+    @PostMapping("/voter-roll")
+    @ResponseStatus(HttpStatus.CREATED)
+    MessageResponse addToVoterRoll(@Valid @RequestBody VoterRollEntryRequest request) {
+        voterRollService.add(request);
+        return new MessageResponse("Added to the voter list");
+    }
+
+    /** A CSV file with the columns voter_id, full_name, state and constituency. */
+    @PostMapping("/voter-roll/import")
+    VoterRollImportResponse importVoterRoll(@RequestParam MultipartFile file) throws IOException {
+        return voterRollService.importCsv(file.getBytes());
+    }
+
+    @DeleteMapping("/voter-roll/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeFromVoterRoll(@PathVariable Long id) {
+        voterRollService.remove(id);
     }
 
     /** Upload a candidate photo or party symbol first, then send its id with the candidate or party. */

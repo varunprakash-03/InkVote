@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api, { errorMessage } from '../../../services/api';
+import ConstituencyPicker from '../../../components/ConstituencyPicker';
 import AuthLayout from './AuthLayout';
 
 const RegisterPage = () => {
@@ -15,7 +16,7 @@ const RegisterPage = () => {
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
 
-    const [constituencies, setConstituencies] = useState(null);
+    const [constituencies, setConstituencies] = useState([]);
 
     useEffect(() => {
         api.get('/public/constituencies')
@@ -52,7 +53,7 @@ const RegisterPage = () => {
     };
 
     return (
-        <AuthLayout title="Create your voter account" intro="Next, you will register your face with your camera.">
+        <AuthLayout title="Create your voter account" intro="Enter your details exactly as they are on the official voter list. Next, you register your face.">
             <form className="form" onSubmit={handleSubmit}>
                 {error && <p className="message error" role="alert">{error}</p>}
                 <label className="field">
@@ -64,21 +65,9 @@ const RegisterPage = () => {
                     Voter ID
                     <input id="voterId" name="voterId" value={formData.voterId} onChange={handleChange}
                         autoComplete="username" minLength={4} maxLength={30} required />
-                    <small>4 to 30 letters, digits, dashes or underscores</small>
                 </label>
-                <label className="field">
-                    Constituency
-                    <select id="constituencyId" name="constituencyId" value={formData.constituencyId}
-                        onChange={handleChange} required>
-                        <option value="">Choose where you vote</option>
-                        {constituencies?.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}
-                    </select>
-                    <small>
-                        {constituencies?.length === 0
-                            ? 'Registration opens after the admin adds constituencies.'
-                            : 'You cannot change this later.'}
-                    </small>
-                </label>
+                <ConstituencyPicker places={constituencies} value={formData.constituencyId} required
+                    onChange={(constituencyId) => setFormData((old) => ({ ...old, constituencyId }))} />
                 <label className="field">
                     Password
                     <input id="password" name="password" type="password" value={formData.password}

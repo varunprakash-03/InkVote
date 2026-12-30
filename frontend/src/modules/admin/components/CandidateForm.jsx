@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ConstituencyPicker from '../../../components/ConstituencyPicker';
 import Field from './Field';
 import ImageField from './ImageField';
 
@@ -30,23 +31,22 @@ const CandidateForm = ({ candidate, parties, constituencies, busy, onSave, onCan
         });
     };
 
-    const select = (name, label, options) => (
-        <label className="field">
-            {label}
-            <select value={form[name]} onChange={(e) => setForm({ ...form, [name]: e.target.value })} required>
-                <option value="">Choose one</option>
-                {options.map((option) => <option key={option.id} value={option.id}>{option.name ?? option.partyName}</option>)}
-            </select>
-        </label>
-    );
-
     return (
         <form className="panel form" onSubmit={submit}>
             <h2>{candidate ? `Edit ${candidate.name}` : 'Add a candidate'}</h2>
-            <Field label="Candidate name" name="name" form={form} setForm={setForm} required maxLength={100} />
             <div className="form-pair">
-                {select('partyId', 'Party', parties)}
-                {select('constituencyId', 'Constituency', constituencies)}
+                <Field label="Candidate name" name="name" form={form} setForm={setForm} required maxLength={100} />
+                <label className="field">
+                    Party
+                    <select value={form.partyId} onChange={(e) => setForm({ ...form, partyId: e.target.value })} required>
+                        <option value="">Choose one</option>
+                        {parties.map((party) => <option key={party.id} value={party.id}>{party.partyName}</option>)}
+                    </select>
+                </label>
+            </div>
+            <div className="form-pair">
+                <ConstituencyPicker places={constituencies} value={form.constituencyId} required
+                    onChange={(constituencyId) => setForm((old) => ({ ...old, constituencyId }))} />
             </div>
             <ImageField label="Photo" value={form.photoId}
                 onChange={(photoId) => setForm((old) => ({ ...old, photoId }))} />

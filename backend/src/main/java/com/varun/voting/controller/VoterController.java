@@ -2,8 +2,9 @@ package com.varun.voting.controller;
 
 import com.varun.voting.dto.CandidateResponse;
 import com.varun.voting.dto.ElectionResponse;
-import com.varun.voting.dto.MessageResponse;
+import com.varun.voting.dto.ElectionResultResponse;
 import com.varun.voting.dto.VoteRequest;
+import com.varun.voting.dto.VoteResponse;
 import com.varun.voting.dto.VoterStatusResponse;
 import com.varun.voting.service.ElectionService;
 import com.varun.voting.service.VoteService;
@@ -40,6 +41,16 @@ public class VoterController {
         return electionService.activeElections();
     }
 
+    @GetMapping("/elections/completed")
+    List<ElectionResponse> completedElections() {
+        return electionService.completedElections();
+    }
+
+    @GetMapping("/elections/{electionId}/results")
+    ElectionResultResponse results(@PathVariable Long electionId) {
+        return electionService.results(electionId);
+    }
+
     @GetMapping("/elections/{electionId}/candidates")
     List<CandidateResponse> candidates(@PathVariable Long electionId, Principal principal) {
         return electionService.candidatesForVoter(principal.getName(), electionId);
@@ -47,9 +58,9 @@ public class VoterController {
 
     @PostMapping("/elections/{electionId}/votes")
     @ResponseStatus(HttpStatus.CREATED)
-    MessageResponse castVote(@PathVariable Long electionId, @Valid @RequestBody VoteRequest request,
+    VoteResponse castVote(@PathVariable Long electionId, @Valid @RequestBody VoteRequest request,
                              Principal principal) {
-        voteService.castVote(principal.getName(), electionId, request.candidateId());
-        return new MessageResponse("Your vote has been recorded");
+        String receipt = voteService.castVote(principal.getName(), electionId, request.candidateId());
+        return new VoteResponse("Your vote has been recorded", receipt);
     }
 }

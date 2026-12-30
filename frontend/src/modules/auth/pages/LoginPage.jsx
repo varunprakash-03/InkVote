@@ -65,6 +65,7 @@ const LoginPage = () => {
                 </button>
             </form>
             <p>New voter? <Link to="/register">Create an account</Link></p>
+            <p>Already voted? <Link to="/receipt">Check your receipt</Link></p>
         </AuthLayout>
     );
 };

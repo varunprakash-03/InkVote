@@ -27,7 +27,9 @@ const FaceRegisterPage = () => {
         setError('');
         setMessage('Registering your face...');
         try {
-            await api.post('/face/register', await capture());
+            const form = new FormData();
+            form.append('image', await capture(), 'face.jpg');
+            await api.post('/face/register', form);
             stop();
             navigate('/dashboard');
         } catch (err) {

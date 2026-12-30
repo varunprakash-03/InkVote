@@ -2,6 +2,7 @@ package com.varun.voting.service;
 
 import com.varun.voting.config.AppProperties;
 import com.varun.voting.exception.ApiException;
+import com.varun.voting.model.LivenessStep;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -33,17 +34,19 @@ public class AiFaceClient {
 
     /** Returns the embedding as a JSON array. */
     public String createEmbedding(byte[] image) {
-        EmbeddingResult result = post("/register-face", form(image), EmbeddingResult.class);
+        EmbeddingResult result = post("/register-face", form("image", List.of(image)), EmbeddingResult.class);
         if (result.embedding() == null || result.embedding().isEmpty()) {
             throw unavailable();
         }
         return result.embedding().toString();
     }
 
-    public boolean matches(byte[] image, String storedEmbedding) {
-        MultiValueMap<String, Object> form = form(image);
+    /** Checks that every frame shows the registered person and that they made the requested moves. */
+    public LiveResult verifyLive(List<byte[]> frames, List<LivenessStep> steps, String storedEmbedding) {
+        MultiValueMap<String, Object> form = form("frames", frames);
+        steps.forEach(step -> form.add("steps", step.name()));
         form.add("stored_embedding", storedEmbedding);
-        return post("/verify-face", form, MatchResult.class).verified();
+        return post("/verify-live", form, LiveResult.class);
     }
 
     private <T> T post(String path, MultiValueMap<String, Object> form, Class<T> type) {
@@ -62,14 +65,14 @@ public class AiFaceClient {
         }
     }
 
-    private static MultiValueMap<String, Object> form(byte[] image) {
+    private static MultiValueMap<String, Object> form(String name, List<byte[]> images) {
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
-        form.add("image", new ByteArrayResource(image) {
+        images.forEach(image -> form.add(name, new ByteArrayResource(image) {
             @Override
             public String getFilename() {
                 return "face.jpg";
             }
-        });
+        }));
         return form;
     }
 
@@ -81,6 +84,7 @@ public class AiFaceClient {
     record EmbeddingResult(List<Double> embedding) {
     }
 
-    record MatchResult(boolean verified) {
+    /** The reason is null when verified. */
+    public record LiveResult(boolean verified, String reason) {
     }
 }

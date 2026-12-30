@@ -8,9 +8,10 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel
 
-from app.engine import EMBEDDING_SIZE, MODEL, FaceEngine, FaceError, threshold_from_env
+from app.engine import EMBEDDING_SIZE, MODEL, FaceEngine, FaceError, Reason, Step, threshold_from_env
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_STEPS = 5
 
 
 @asynccontextmanager
@@ -31,8 +32,7 @@ class RegisterResponse(BaseModel):
 
 class VerifyResponse(BaseModel):
     verified: bool
-    distance: float
-    threshold: float
+    reason: Reason | None
 
 
 def get_engine(request: Request) -> FaceEngine:
@@ -68,16 +68,19 @@ def register_face(image: Annotated[UploadFile, File()], engine: Engine) -> Regis
         raise HTTPException(422, str(error)) from error
 
 
-@app.post("/verify-face")
-def verify_face(
-    image: Annotated[UploadFile, File()], stored_embedding: Annotated[str, Form()], engine: Engine
+@app.post("/verify-live")
+def verify_live(
+    frames: Annotated[list[UploadFile], File()],
+    steps: Annotated[list[Step], Form(min_length=1, max_length=MAX_STEPS)],
+    stored_embedding: Annotated[str, Form()],
+    engine: Engine,
 ) -> VerifyResponse:
+    """The first frame faces the camera, then one frame per step. A bad photo is a result, not an error."""
     stored = parse_embedding(stored_embedding)
-    try:
-        verified, distance = engine.matches(read_image(image), stored)
-    except FaceError as error:
-        raise HTTPException(422, str(error)) from error
-    return VerifyResponse(verified=verified, distance=distance, threshold=engine.threshold)
+    if len(frames) != len(steps) + 1:
+        raise HTTPException(400, "Send one frame facing the camera and one for each step")
+    result = engine.verify_live([read_image(frame) for frame in frames], steps, stored)
+    return VerifyResponse(verified=result.verified, reason=result.reason)
 
 
 @app.get("/health")

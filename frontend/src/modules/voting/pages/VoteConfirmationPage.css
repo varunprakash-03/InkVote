@@ -35,3 +35,24 @@
     height: 200px;
   }
 }
+
+.voted-receipt {
+  margin-top: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 2px dashed var(--ink);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.voted-code {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.voted-receipt .btn {
+  margin: 1rem 0.75rem 0 0;
+}

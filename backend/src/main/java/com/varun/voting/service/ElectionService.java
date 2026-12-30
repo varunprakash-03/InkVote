@@ -28,6 +28,7 @@ import com.varun.voting.repository.ElectionRepository;
 import com.varun.voting.repository.ParticipationRepository;
 import com.varun.voting.repository.PartyRepository;
 import com.varun.voting.repository.VoterRepository;
+import com.varun.voting.repository.VoterRollRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +50,7 @@ public class ElectionService {
     private final ParticipationRepository participationRepository;
     private final VoterRepository voterRepository;
     private final ConstituencyRepository constituencyRepository;
+    private final VoterRollRepository voterRollRepository;
     private final ImageService imageService;
 
     // ---- voter ----
@@ -58,7 +60,12 @@ public class ElectionService {
     }
 
     public List<ConstituencyResponse> constituencies() {
-        return constituencyRepository.findAllByOrderByName().stream().map(ConstituencyResponse::from).toList();
+        return constituencyRepository.findAllByOrderByStateAscNameAsc().stream().map(ConstituencyResponse::from).toList();
+    }
+
+    public List<ElectionResponse> completedElections() {
+        return electionRepository.findByStatusOrderByIdDesc(ElectionStatus.COMPLETED).stream()
+                .map(ElectionResponse::from).toList();
     }
 
     /** Only the candidates this voter can vote for. */
@@ -77,7 +84,8 @@ public class ElectionService {
                 .map(e -> participationRepository.existsByVoter_IdAndElection_Id(voter.getId(), e.getId()))
                 .orElse(false);
         return new VoterStatusResponse(voter.isFaceRegistered(), voter.getFaceVerifiedUntil(),
-                voter.getFaceLockedUntil(), hasVoted, voter.getConstituency().getName());
+                voter.getFaceLockedUntil(), hasVoted,
+                ConstituencyResponse.from(voter.getConstituency()));
     }
 
     // ---- admin ----
@@ -94,7 +102,7 @@ public class ElectionService {
 
     public StatsResponse stats() {
         long ballots = electionRepository.findByStatus(ElectionStatus.ACTIVE).map(Election::getBallotCount).orElse(0L);
-        return new StatsResponse(voterRepository.countByRole(Role.VOTER),
+        return new StatsResponse(voterRollRepository.count(), voterRepository.countByRole(Role.VOTER),
                 voterRepository.countByRoleAndFaceEmbeddingIsNotNull(Role.VOTER), electionRepository.count(), ballots);
     }
 
@@ -106,11 +114,12 @@ public class ElectionService {
 
     @Transactional
     public ConstituencyResponse addConstituency(ConstituencyRequest request) {
+        String state = request.state().strip();
         String name = request.name().strip();
-        if (constituencyRepository.existsByNameIgnoreCase(name)) {
+        if (constituencyRepository.existsByStateIgnoreCaseAndNameIgnoreCase(state, name)) {
             throw ApiException.conflict("This constituency already exists");
         }
-        return ConstituencyResponse.from(constituencyRepository.save(new Constituency(name)));
+        return ConstituencyResponse.from(constituencyRepository.save(new Constituency(state, name)));
     }
 
     @Transactional
@@ -168,7 +177,9 @@ public class ElectionService {
     public ElectionResponse start(Long electionId) {
         Election election = lockUpcoming(electionId);
         Map<String, Long> candidatesPerPlace = candidateRepository.findByElection_IdOrderById(electionId).stream()
-                .collect(Collectors.groupingBy(c -> c.getConstituency().getName(), TreeMap::new, Collectors.counting()));
+                .collect(Collectors.groupingBy(
+                        c -> c.getConstituency().getName() + " (" + c.getConstituency().getState() + ")",
+                        TreeMap::new, Collectors.counting()));
         if (candidatesPerPlace.isEmpty()) {
             throw ApiException.conflict("Add at least two candidates before starting");
         }
@@ -191,6 +202,7 @@ public class ElectionService {
             throw ApiException.conflict("Only an active election can be ended");
         }
         election.setStatus(ElectionStatus.COMPLETED);
+        electionRepository.saveElectorate(electionId);
         return ElectionResponse.from(election);
     }
 
@@ -199,21 +211,23 @@ public class ElectionService {
         if (election.getStatus() != ElectionStatus.COMPLETED) {
             throw ApiException.conflict("Results are available after the election has ended");
         }
+        Map<Long, Long> electorate = electionRepository.findElectorate(electionId).stream()
+                .collect(Collectors.toMap(row -> ((Number) row[0]).longValue(), row -> ((Number) row[1]).longValue()));
         List<ConstituencyResult> places = candidateRepository.findByElection_IdOrderById(electionId).stream()
                 .collect(Collectors.groupingBy(Candidate::getConstituency)).entrySet().stream()
-                .map(e -> constituencyResult(e.getKey(), e.getValue()))
-                .sorted(Comparator.comparing(ConstituencyResult::name))
+                .map(e -> constituencyResult(e.getKey(), e.getValue(), electorate.get(e.getKey().getId())))
+                .sorted(Comparator.comparing(ConstituencyResult::state).thenComparing(ConstituencyResult::name))
                 .toList();
         return new ElectionResultResponse(electionId, election.getTitle(), election.getBallotCount(),
                 election.getChainHead(), places);
     }
 
-    private static ConstituencyResult constituencyResult(Constituency place, List<Candidate> candidates) {
-        return new ConstituencyResult(place.getId(), place.getName(),
-                candidates.stream().mapToLong(Candidate::getVoteCount).sum(),
+    private static ConstituencyResult constituencyResult(Constituency place, List<Candidate> candidates, Long votersOnList) {
+        return new ConstituencyResult(place.getId(), place.getState(), place.getName(),
+                candidates.stream().mapToLong(Candidate::getVoteCount).sum(), votersOnList,
                 candidates.stream()
                         .sorted(Comparator.comparingLong(Candidate::getVoteCount).reversed())
-                        .map(c -> new CandidateResult(c.getId(), c.getCandidateName(),
+                        .map(c -> new CandidateResult(c.getId(), c.getCandidateName(), c.getPhotoId(),
                                 c.getParty().getPartyName(), c.getVoteCount()))
                         .toList());
     }

@@ -32,7 +32,8 @@ public record AppProperties(
     public record Ballot(@NotBlank @Size(min = 32) String hmacKey) {
     }
 
-    public record Face(@NotNull Duration verificationTtl, @Min(1) int maxFailedAttempts, @NotNull Duration lockDuration) {
+    public record Face(@NotNull Duration verificationTtl, @NotNull Duration challengeTtl,
+                       @Min(1) int maxFailedAttempts, @NotNull Duration lockDuration) {
     }
 
     public record Ai(@NotBlank String baseUrl, @NotNull Duration connectTimeout, @NotNull Duration readTimeout) {

@@ -7,7 +7,8 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
-  if (token) {
+  // Public pages never say who is asking. A receipt check in particular must not be tied to a voter.
+  if (token && !config.url.startsWith('/public/')) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;

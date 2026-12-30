@@ -41,8 +41,8 @@ const VotingPage = () => {
     const handleConfirmVote = async () => {
         setSubmitting(true);
         try {
-            await api.post(`/elections/${election.id}/votes`, { candidateId: selectedCandidate.id });
-            navigate('/vote-confirmation', { replace: true });
+            const { data } = await api.post(`/elections/${election.id}/votes`, { candidateId: selectedCandidate.id });
+            navigate('/vote-confirmation', { replace: true, state: { receipt: data.receipt } });
         } catch (err) {
             if (err.response?.status === 403) {
                 navigate('/face-verification', { replace: true, state: { reason: errorMessage(err) } });

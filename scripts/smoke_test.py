@@ -52,9 +52,10 @@ def blank_png(size=200):
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
-def upload(path, image, token):
-    body = (b'--X\r\nContent-Disposition: form-data; name="image"; filename="face.png"\r\n'
-            b"Content-Type: image/png\r\n\r\n" + image + b"\r\n--X--\r\n")
+def upload(path, field, files, token, content_type="image/png"):
+    body = b"".join(
+        f'--X\r\nContent-Disposition: form-data; name="{field}"; filename="file"\r\n'
+        f"Content-Type: {content_type}\r\n\r\n".encode() + data + b"\r\n" for data in files) + b"--X--\r\n"
     return call("POST", path, body, token, "multipart/form-data; boundary=X")
 
 
@@ -67,7 +68,8 @@ admin = check("admin logs in", call("POST", "/api/auth/login", {
 election = check("admin creates an election", call("POST", "/api/admin/elections", {"title": "Smoke test"}, admin), 201)
 base = f"/api/admin/elections/{election['id']}"
 place = check("admin adds a constituency",
-              call("POST", "/api/admin/constituencies", {"name": "Smoke " + uuid.uuid4().hex[:8]}, admin), 201)
+              call("POST", "/api/admin/constituencies", {
+                  "state": "Smoke State", "name": "Smoke " + uuid.uuid4().hex[:8]}, admin), 201)
 party = check("admin adds a party", call("POST", base + "/parties", {"partyName": "Test"}, admin), 201)
 for name in ("First", "Second"):
     candidate = check(f"admin adds candidate {name}",
@@ -75,14 +77,25 @@ for name in ("First", "Second"):
                           "name": name, "partyId": party["id"], "constituencyId": place["id"]}, admin), 201)
 check("admin starts the election", call("POST", base + "/start", token=admin), 200)
 
-voter = {"voterId": "SMOKE-" + uuid.uuid4().hex[:8], "password": uuid.uuid4().hex, "fullName": "Smoke Test",
+voter = {"voterId": "SMOKE-" + uuid.uuid4().hex[:8].upper(), "password": uuid.uuid4().hex, "fullName": "Smoke Test",
          "constituencyId": place["id"]}
+check("someone who is not on the voter list cannot register", call("POST", "/api/auth/register", voter), 403)
+roll = f"voter_id,full_name,state,constituency\n{voter['voterId']},Smoke Test,{place['state']},{place['name']}\n"
+imported = check("admin imports the voter list",
+                 upload("/api/admin/voter-roll/import", "file", [roll.encode()], admin, "text/csv"), 200)
+assert imported["added"] == 1
 check("voter registers", call("POST", "/api/auth/register", voter), 201)
 token = check("voter logs in", call("POST", "/api/auth/login", voter), 200)["token"]
 check("voter is kept out of admin pages", call("GET", "/api/admin/stats", token=token), 403)
-check("face service rejects a photo without a face", upload("/api/face/register", blank_png(), token), 422)
+check("face service rejects a photo without a face", upload("/api/face/register", "image", [blank_png()], token), 422)
+check("a liveness check needs a registered face", call("POST", "/api/face/challenge", token=token), 409)
 check("vote without face verification is refused",
       call("POST", f"/api/elections/{election['id']}/votes", {"candidateId": candidate["id"]}, token), 403)
 check("admin ends the election", call("POST", base + "/end", token=admin), 200)
+results = check("voter sees the results", call("GET", f"/api/elections/{election['id']}/results", token=token), 200)
+assert results["constituencies"][0]["votersOnList"] == 1
+receipt = check("anyone can check a receipt",
+                call("POST", "/api/public/receipts/check", {"code": "0000-0000-0000-0000-0000"}), 200)
+assert receipt["status"] == "NOT_FOUND"
 assert check("ballot audit runs", call("GET", base + "/audit", token=admin), 200)["valid"]
 print("Smoke test passed")

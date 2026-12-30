@@ -4,10 +4,9 @@ import com.varun.voting.dto.LoginRequest;
 import com.varun.voting.dto.LoginResponse;
 import com.varun.voting.dto.RegisterRequest;
 import com.varun.voting.exception.ApiException;
-import com.varun.voting.model.Constituency;
 import com.varun.voting.model.Role;
 import com.varun.voting.model.Voter;
-import com.varun.voting.repository.ConstituencyRepository;
+import com.varun.voting.model.VoterRollEntry;
 import com.varun.voting.repository.VoterRepository;
 import com.varun.voting.security.JwtService;
 import org.springframework.http.HttpStatus;
@@ -18,33 +17,35 @@ import org.springframework.stereotype.Service;
 public class AuthService {
 
     private final VoterRepository voterRepository;
-    private final ConstituencyRepository constituencyRepository;
+    private final VoterRollService voterRollService;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final String dummyHash;
 
-    public AuthService(VoterRepository voterRepository, ConstituencyRepository constituencyRepository,
+    public AuthService(VoterRepository voterRepository, VoterRollService voterRollService,
                        PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.voterRepository = voterRepository;
-        this.constituencyRepository = constituencyRepository;
+        this.voterRollService = voterRollService;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.dummyHash = passwordEncoder.encode("no-such-user");
     }
 
+    /** The account copies the voter list, not the form. The unique voter ID stops a second account. */
     public void register(RegisterRequest request) {
-        if (voterRepository.existsByVoterId(request.voterId())) {
+        VoterRollEntry entry = voterRollService.match(request);
+        if (voterRepository.existsByVoterIdIgnoreCase(entry.getVoterId())) {
             throw ApiException.conflict("This voter ID is already registered");
         }
-        Constituency constituency = constituencyRepository.findById(request.constituencyId())
-                .orElseThrow(() -> ApiException.notFound("Constituency not found"));
-        voterRepository.save(new Voter(request.fullName().strip(), request.voterId(),
-                passwordEncoder.encode(request.password()), Role.VOTER, constituency));
+        voterRepository.save(new Voter(entry.getFullName(), entry.getVoterId(),
+                passwordEncoder.encode(request.password()), Role.VOTER, entry.getConstituency()));
     }
 
     /** Same message and similar timing for an unknown ID and a wrong password, so IDs cannot be probed. */
     public LoginResponse login(LoginRequest request) {
-        Voter voter = voterRepository.findByVoterId(request.voterId()).orElse(null);
+        // New accounts are stored in capitals. Older ones keep the spelling they were created with.
+        Voter voter = voterRepository.findByVoterId(request.voterId())
+                .or(() -> voterRepository.findByVoterId(VoterRollService.normalId(request.voterId()))).orElse(null);
         String hash = voter == null ? dummyHash : voter.getPassword();
         if (!passwordEncoder.matches(request.password(), hash) || voter == null) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid voter ID or password");
